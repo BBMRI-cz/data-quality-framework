@@ -27,8 +27,22 @@ public class OmopDataStore implements DataStore {
 
   private static final String SELECT_PERSON_BY_ID = "SELECT * FROM person WHERE person_id = ?";
   private static final String COUNT_PERSONS = "SELECT COUNT(*) FROM person";
-  private static final String COUNT_SPECIMENS = "SELECT COUNT(*) FROM specimen";
   private static final String HEALTH_CHECK_QUERY = "SELECT 1";
+
+  /**
+   * Per-person capped specimen count: the published total is the number of specimens attributable
+   * to a patient, at most {@link DataStore#SECONDARY_ENTITY_SENSITIVITY} per patient. Specimens
+   * without a {@code person_id} are not attributable to any patient and are excluded. Uses only
+   * {@code COALESCE}/{@code CASE}/grouped subquery so it runs on SQLite, H2, PostgreSQL, MySQL and
+   * Calcite alike.
+   */
+  private static final String COUNT_SECONDARY_ENTITIES_SQL =
+      """
+      SELECT COALESCE(SUM(CASE WHEN n > %d THEN %d ELSE n END), 0)
+      FROM (SELECT COUNT(*) AS n FROM specimen WHERE person_id IS NOT NULL GROUP BY person_id) s
+      """
+          .formatted(
+              DataStore.SECONDARY_ENTITY_SENSITIVITY, DataStore.SECONDARY_ENTITY_SENSITIVITY);
 
   private final JdbcTemplate jdbcTemplate;
 
@@ -136,7 +150,7 @@ public class OmopDataStore implements DataStore {
   @Override
   public Integer countSecondaryEntities() {
     try {
-      return jdbcTemplate.queryForObject(COUNT_SPECIMENS, Integer.class);
+      return jdbcTemplate.queryForObject(COUNT_SECONDARY_ENTITIES_SQL, Integer.class);
     } catch (Exception e) {
       log.error("Failed to count secondary entities in SQL store: {}", e.getMessage(), e);
       return null;

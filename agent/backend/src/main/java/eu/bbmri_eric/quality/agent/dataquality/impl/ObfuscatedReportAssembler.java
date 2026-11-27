@@ -1,6 +1,8 @@
 package eu.bbmri_eric.quality.agent.dataquality.impl;
 
+import eu.bbmri_eric.quality.agent.dataquality.DataStore;
 import eu.bbmri_eric.quality.agent.dataquality.QualityCheckService;
+import eu.bbmri_eric.quality.agent.dataquality.domain.DataQualityCheck;
 import eu.bbmri_eric.quality.agent.dataquality.domain.Report;
 import eu.bbmri_eric.quality.agent.dataquality.domain.Result;
 import eu.bbmri_eric.quality.agent.dataquality.dto.ObfuscatedReportDTO;
@@ -99,9 +101,9 @@ class ObfuscatedReportAssembler {
     privacy.setCheckResultsEpsilon(PrivacyBudget.epsilonForCheckResults(parameters.epsilon()));
     privacy.setEntityTotalEpsilon(PrivacyBudget.epsilonPerEntityTotal(parameters.epsilon()));
     privacy.setEntityTotalMechanism(ObfuscationStep.ENTITY_TOTAL_MECHANISM);
-    privacy.setResultSensitivity(ObfuscationStep.RESULT_SENSITIVITY);
+    privacy.setResultSensitivity(DataQualityCheck.DEFAULT_SENSITIVITY);
     privacy.setPatientTotalSensitivity(ObfuscationStep.PATIENT_SENSITIVITY);
-    privacy.setSampleTotalSensitivity(ObfuscationStep.SECONDARY_ENTITY_SENSITIVITY);
+    privacy.setSampleTotalSensitivity(DataStore.SECONDARY_ENTITY_SENSITIVITY);
     return privacy;
   }
 
