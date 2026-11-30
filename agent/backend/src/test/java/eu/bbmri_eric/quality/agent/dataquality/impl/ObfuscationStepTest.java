@@ -49,10 +49,12 @@ class ObfuscationStepTest {
   void setUp() {
     settingsRepository.save(new Settings("noiseMechanism", "LAPLACE"));
     reportRepository.deleteAll();
+    noiseLedgerRepository.deleteAll();
   }
 
   @Autowired private ReportRepository reportRepository;
   @Autowired private QualityCheckRepository qualityCheckRepository;
+  @Autowired private NoiseLedgerRepository noiseLedgerRepository;
 
   @Test
   void execute_withAllNonNullRawValues_shouldSetObfuscatedValues() {
@@ -349,10 +351,11 @@ class ObfuscationStepTest {
 
   @Test
   void execute_withUnchangedRawValue_reusesPreviousObfuscatedValue() {
-    generatedReportWithResult(1L, null, 100, 95.5, 0.5);
+    QualityCheck check = persistCheck("query1");
+    generatedReportWithResult(check.getId(), null, 100, 95.5, 0.5);
 
     Report report = new Report();
-    Result current = new Result("c1", 1L, 100, null, 80, 50, null, null, null);
+    Result current = new Result("c1", check.getId(), 100, null, 80, 50, null, null, null);
     report.setResults(new ArrayList<>(List.of(current)));
 
     step.execute(report);
@@ -363,10 +366,11 @@ class ObfuscationStepTest {
 
   @Test
   void execute_withRawValueDriftBelowThreshold_reusesPreviousObfuscatedValue() {
-    generatedReportWithResult(1L, null, 100, 95.5, 0.5);
+    QualityCheck check = persistCheck("query1");
+    generatedReportWithResult(check.getId(), null, 100, 95.5, 0.5);
 
     Report report = new Report();
-    Result current = new Result("c1", 1L, 103, null, 80, 50, null, null, null);
+    Result current = new Result("c1", check.getId(), 103, null, 80, 50, null, null, null);
     report.setResults(new ArrayList<>(List.of(current)));
 
     step.execute(report);
@@ -383,10 +387,11 @@ class ObfuscationStepTest {
             .minThreshold(10)
             .noiseMechanism(NoiseMechanism.LAPLACE)
             .build());
-    generatedReportWithResult(1L, null, 100, 95.5, 0.5);
+    QualityCheck check = persistCheck("query1");
+    generatedReportWithResult(check.getId(), null, 100, 95.5, 0.5);
 
     Report report = new Report();
-    Result current = new Result("c1", 1L, 105, null, 80, 50, null, null, null);
+    Result current = new Result("c1", check.getId(), 105, null, 80, 50, null, null, null);
     report.setResults(new ArrayList<>(List.of(current)));
 
     step.execute(report);
@@ -402,10 +407,11 @@ class ObfuscationStepTest {
             .minThreshold(10)
             .noiseMechanism(NoiseMechanism.LAPLACE)
             .build());
-    generatedReportWithResult(1L, null, 100, 95.5, 0.5);
+    QualityCheck check = persistCheck("query1");
+    generatedReportWithResult(check.getId(), null, 100, 95.5, 0.5);
 
     Report report = new Report();
-    Result current = new Result("c1", 1L, 106, null, 80, 50, null, null, null);
+    Result current = new Result("c1", check.getId(), 106, null, 80, 50, null, null, null);
     report.setResults(new ArrayList<>(List.of(current)));
 
     step.execute(report);
@@ -421,11 +427,14 @@ class ObfuscationStepTest {
             .minThreshold(10)
             .noiseMechanism(NoiseMechanism.LAPLACE)
             .build());
-    generatedReportWithResult(1L, "stratum_A", 100, 95.5, 0.5);
+    QualityCheck check = persistCheck("query1");
+    generatedReportWithResult(check.getId(), "stratum_A", 100, 95.5, 0.5);
 
     Report report = new Report();
-    Result differentStratum = new Result("c1", 1L, 100, null, 80, 50, null, null, "stratum_B");
-    Result sameStratum = new Result("c1", 1L, 100, null, 80, 50, null, null, "stratum_A");
+    Result differentStratum =
+        new Result("c1", check.getId(), 100, null, 80, 50, null, null, "stratum_B");
+    Result sameStratum =
+        new Result("c1", check.getId(), 100, null, 80, 50, null, null, "stratum_A");
     report.setResults(new ArrayList<>(List.of(differentStratum, sameStratum)));
 
     step.execute(report);
@@ -443,13 +452,14 @@ class ObfuscationStepTest {
             .minThreshold(10)
             .noiseMechanism(NoiseMechanism.LAPLACE)
             .build());
+    QualityCheck check = persistCheck("query1");
     Report previous = new Report();
     previous.setStatus(ReportStatus.GENERATED);
-    previous.addResult(new Result("c1", 1L, 100, null, 80, 50, null, null, null));
+    previous.addResult(new Result("c1", check.getId(), 100, null, 80, 50, null, null, null));
     reportRepository.save(previous);
 
     Report report = new Report();
-    Result current = new Result("c1", 1L, 100, null, 80, 50, null, null, null);
+    Result current = new Result("c1", check.getId(), 100, null, 80, 50, null, null, null);
     report.setResults(new ArrayList<>(List.of(current)));
 
     step.execute(report);
@@ -469,15 +479,16 @@ class ObfuscationStepTest {
     // Chain: noise was drawn for raw 100; the latest report (raw 103) reused it. The derived
     // anchor must therefore be 100, so a drift of 6 triggers fresh noise even though the drift
     // from the latest raw value is only 3.
-    Report older = generatedReportWithResult(1L, null, 100, 95.5, 0.5);
+    QualityCheck check = persistCheck("query1");
+    Report older = generatedReportWithResult(check.getId(), null, 100, 95.5, 0.5);
     older.setGeneratedAt(java.time.LocalDateTime.now().minusDays(2));
     reportRepository.save(older);
-    Report newer = generatedReportWithResult(1L, null, 103, 95.5, 0.5);
+    Report newer = generatedReportWithResult(check.getId(), null, 103, 95.5, 0.5);
     newer.setGeneratedAt(java.time.LocalDateTime.now().minusDays(1));
     reportRepository.save(newer);
 
     Report report = new Report();
-    Result current = new Result("c1", 1L, 106, null, 80, 50, null, null, null);
+    Result current = new Result("c1", check.getId(), 106, null, 80, 50, null, null, null);
     report.setResults(new ArrayList<>(List.of(current)));
 
     step.execute(report);
@@ -493,10 +504,11 @@ class ObfuscationStepTest {
             .minThreshold(10)
             .noiseMechanism(NoiseMechanism.LAPLACE)
             .build());
-    generatedReportWithResult(1L, null, 100, 97.0, 0.7);
+    QualityCheck check = persistCheck("query1");
+    generatedReportWithResult(check.getId(), null, 100, 97.0, 0.7);
 
     Report secondRun = new Report();
-    Result r2 = new Result("c1", 1L, 100, null, 80, 50, null, null, null);
+    Result r2 = new Result("c1", check.getId(), 100, null, 80, 50, null, null, null);
     secondRun.setResults(new ArrayList<>(List.of(r2)));
     step.execute(secondRun);
 
@@ -514,13 +526,14 @@ class ObfuscationStepTest {
     // Every draw published the same value (as suppressed draws all publish 0.0 would); the anchor
     // must replay forward to the last fresh draw (75), not stay at the run's oldest raw (70).
     // Drift from the replayed anchor is 4 → reuse; drift from the oldest raw would be 9 → fresh.
-    backdate(generatedReportWithResult(1L, null, 70, 75.0, 0.5), 4);
-    backdate(generatedReportWithResult(1L, null, 72, 75.0, 0.5), 3);
-    backdate(generatedReportWithResult(1L, null, 75, 75.0, 0.5), 2);
-    backdate(generatedReportWithResult(1L, null, 77, 75.0, 0.5), 1);
+    QualityCheck check = persistCheck("query1");
+    backdate(generatedReportWithResult(check.getId(), null, 70, 75.0, 0.5), 4);
+    backdate(generatedReportWithResult(check.getId(), null, 72, 75.0, 0.5), 3);
+    backdate(generatedReportWithResult(check.getId(), null, 75, 75.0, 0.5), 2);
+    backdate(generatedReportWithResult(check.getId(), null, 77, 75.0, 0.5), 1);
 
     Report report = new Report();
-    Result current = new Result("c1", 1L, 79, null, 80, 50, null, null, null);
+    Result current = new Result("c1", check.getId(), 79, null, 80, 50, null, null, null);
     report.setResults(new ArrayList<>(List.of(current)));
 
     step.execute(report);
@@ -537,10 +550,11 @@ class ObfuscationStepTest {
             .minThreshold(50)
             .noiseMechanism(NoiseMechanism.LAPLACE)
             .build());
-    generatedReportWithResult(1L, null, 30, 30.0, 0.5);
+    QualityCheck check = persistCheck("query1");
+    generatedReportWithResult(check.getId(), null, 30, 30.0, 0.5);
 
     Report report = new Report();
-    Result current = new Result("c1", 1L, 30, null, 80, 50, null, null, null);
+    Result current = new Result("c1", check.getId(), 30, null, 80, 50, null, null, null);
     report.setResults(new ArrayList<>(List.of(current)));
 
     step.execute(report);
@@ -571,6 +585,14 @@ class ObfuscationStepTest {
         new Result("c1", checkId, rawValue, obfuscatedValue, 80, 50, epsilon, null, stratum);
     previous.addResult(result);
     return reportRepository.save(previous);
+  }
+
+  /**
+   * Persists a check so its query hashes the ledger key; the seeder only seeds noise history for
+   * checks that still exist.
+   */
+  private QualityCheck persistCheck(String query) {
+    return qualityCheckRepository.save(new QualityCheck("c1", "Check 1", query));
   }
 
   private Report backdate(Report report, int daysAgo) {
@@ -885,10 +907,14 @@ class ObfuscationStepTest {
     assertThat(mae).isBetween(170.0, 230.0);
   }
 
-  /** Executions never persist reports, so every call draws independent fresh noise. */
+  /**
+   * Executions never persist reports, and each iteration clears the ledger, so every call draws
+   * independent fresh noise instead of reusing the previous iteration's draw.
+   */
   private double meanAbsoluteError(ToIntFunction<Report> noisyTotal) {
     double sum = 0;
     for (int i = 0; i < STATISTICAL_SAMPLES; i++) {
+      noiseLedgerRepository.deleteAll();
       sum +=
           Math.abs(
               noisyTotal.applyAsInt(step.execute(newReportWithTotals(RAW_TOTAL, RAW_TOTAL)))
