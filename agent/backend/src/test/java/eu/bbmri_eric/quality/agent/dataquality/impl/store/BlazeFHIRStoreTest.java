@@ -3,7 +3,9 @@ package eu.bbmri_eric.quality.agent.dataquality.impl.store;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.Specimen;
 import org.junit.jupiter.api.Test;
@@ -27,44 +29,52 @@ class BlazeFHIRStoreTest {
     return specimens;
   }
 
+  private static int sampleTotal(List<Resource> specimens) {
+    Map<String, Integer> countsBySubject = new HashMap<>();
+    for (Resource specimen : specimens) {
+      BlazeFHIRStore.addSpecimen(countsBySubject, specimen);
+    }
+    return countsBySubject.values().stream().mapToInt(Integer::intValue).sum();
+  }
+
   @Test
-  void cappedSampleTotal_capsEachSubjectAtTwenty() {
+  void sampleTotal_capsEachSubjectAtTwenty() {
     List<Resource> specimens = new ArrayList<>(specimensFor("Patient/1", 50));
     specimens.addAll(specimensFor("Patient/2", 3));
 
-    assertEquals(23, BlazeFHIRStore.cappedSampleTotal(specimens));
+    assertEquals(23, sampleTotal(specimens));
   }
 
   @Test
-  void cappedSampleTotal_addingSubjectWithHundredSpecimens_raisesTotalByTwenty() {
+  void sampleTotal_addingSubjectWithHundredSpecimens_raisesTotalByTwenty() {
     List<Resource> specimens = new ArrayList<>(specimensFor("Patient/1", 3));
-    int baseline = BlazeFHIRStore.cappedSampleTotal(specimens);
+    int baseline = sampleTotal(specimens);
     specimens.addAll(specimensFor("Patient/2", 100));
 
-    assertEquals(20, BlazeFHIRStore.cappedSampleTotal(specimens) - baseline);
+    assertEquals(20, sampleTotal(specimens) - baseline);
   }
 
   @Test
-  void cappedSampleTotal_ignoresSpecimensWithoutSubject() {
+  void sampleTotal_ignoresSpecimensWithoutSubject() {
     List<Resource> specimens = new ArrayList<>(specimensFor("Patient/1", 2));
     specimens.add(specimen("orphan1", null));
     specimens.add(specimen("orphan2", ""));
 
-    assertEquals(2, BlazeFHIRStore.cappedSampleTotal(specimens));
+    assertEquals(2, sampleTotal(specimens));
   }
 
   @Test
-  void cappedSampleTotal_groupsBySubjectIdAcrossReferenceForms() {
+  void sampleTotal_groupsBySubjectIdAcrossReferenceForms() {
     // One subject referenced two ways: grouped by id part it is one bucket capped at 20; split
     // across two keys it could contribute 25 + 15.
     List<Resource> specimens = new ArrayList<>(specimensFor("Patient/1", 25));
     specimens.addAll(specimensFor("https://example.org/fhir/Patient/1", 15));
 
-    assertEquals(20, BlazeFHIRStore.cappedSampleTotal(specimens));
+    assertEquals(20, sampleTotal(specimens));
   }
 
   @Test
-  void cappedSampleTotal_emptyListReturnsZero() {
-    assertEquals(0, BlazeFHIRStore.cappedSampleTotal(List.of()));
+  void sampleTotal_emptyListReturnsZero() {
+    assertEquals(0, sampleTotal(List.of()));
   }
 }

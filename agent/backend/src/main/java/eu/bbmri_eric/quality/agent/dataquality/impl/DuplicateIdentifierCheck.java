@@ -20,6 +20,7 @@ import org.slf4j.LoggerFactory;
 class DuplicateIdentifierCheck implements DataQualityCheck {
   private static final Logger log = LoggerFactory.getLogger(DuplicateIdentifierCheck.class);
   static final Long CHECK_ID = 1000L;
+  static final int SENSITIVITY = 2;
 
   private final QualityCheck config;
   private final String identifierSystem;
@@ -74,7 +75,7 @@ class DuplicateIdentifierCheck implements DataQualityCheck {
    */
   @Override
   public int getSensitivity() {
-    return 2;
+    return SENSITIVITY;
   }
 
   /**

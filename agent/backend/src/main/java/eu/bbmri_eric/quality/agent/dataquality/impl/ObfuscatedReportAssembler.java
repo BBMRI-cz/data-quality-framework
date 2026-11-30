@@ -59,24 +59,26 @@ class ObfuscatedReportAssembler {
       queriesByCheckId.put(qualityCheck.getId(), qualityCheck.getQuery());
     }
     MessageDigest sha256 = newSha256Digest();
+    List<Result> reportResults = report.getResults() == null ? List.of() : report.getResults();
+    int resultSensitivity =
+        reportResults.stream()
+            .mapToInt(result -> sensitivityForCheck(result.getCheckId()))
+            .max()
+            .orElse(DataQualityCheck.DEFAULT_SENSITIVITY);
     List<QualityCheckResultDTO> results =
-        (report.getResults() == null ? List.<Result>of() : report.getResults())
-            .stream()
-                .map(
-                    result ->
-                        toObfuscatedResult(
-                            result,
-                            report.getObfuscatedNumberOfEntities(),
-                            queriesByCheckId,
-                            sha256))
-                .toList();
+        reportResults.stream()
+            .map(
+                result ->
+                    toObfuscatedResult(
+                        result, report.getObfuscatedNumberOfEntities(), queriesByCheckId, sha256))
+            .toList();
     log.debug("Prepared obfuscated report {} with {} results", report.getId(), results.size());
     ObfuscatedReportDTO dto =
         new ObfuscatedReportDTO(
             results,
             report.getObfuscatedNumberOfEntities(),
             report.getObfuscatedNumberOfSecondaryEntities());
-    addInterpretationMetadata(dto);
+    addInterpretationMetadata(dto, resultSensitivity);
     return dto;
   }
 
@@ -84,15 +86,21 @@ class ObfuscatedReportAssembler {
    * Adds the data-independent metadata a recipient needs to interpret the released values: agent
    * version and configured privacy parameters with the budget split and query sensitivities.
    */
-  private void addInterpretationMetadata(ObfuscatedReportDTO dto) {
+  private void addInterpretationMetadata(ObfuscatedReportDTO dto, int resultSensitivity) {
     SettingsDTO settings = settingsService.getSettings();
     PrivacyParameters parameters = PrivacyParameters.from(settings);
     dto.setAgentVersion(buildProperties.getVersion());
-    dto.setPrivacy(privacyMetadata(settings, parameters));
+    dto.setPrivacy(privacyMetadata(settings, parameters, resultSensitivity));
+  }
+
+  private static int sensitivityForCheck(Long checkId) {
+    return DuplicateIdentifierCheck.CHECK_ID.equals(checkId)
+        ? DuplicateIdentifierCheck.SENSITIVITY
+        : DataQualityCheck.DEFAULT_SENSITIVITY;
   }
 
   private static PrivacyMetadataDTO privacyMetadata(
-      SettingsDTO settings, PrivacyParameters parameters) {
+      SettingsDTO settings, PrivacyParameters parameters, int resultSensitivity) {
     PrivacyMetadataDTO privacy = new PrivacyMetadataDTO();
     privacy.setMechanism(parameters.mechanism());
     privacy.setEpsilon(parameters.epsilon());
@@ -101,7 +109,7 @@ class ObfuscatedReportAssembler {
     privacy.setCheckResultsEpsilon(PrivacyBudget.epsilonForCheckResults(parameters.epsilon()));
     privacy.setEntityTotalEpsilon(PrivacyBudget.epsilonPerEntityTotal(parameters.epsilon()));
     privacy.setEntityTotalMechanism(ObfuscationStep.ENTITY_TOTAL_MECHANISM);
-    privacy.setResultSensitivity(DataQualityCheck.DEFAULT_SENSITIVITY);
+    privacy.setResultSensitivity(resultSensitivity);
     privacy.setPatientTotalSensitivity(ObfuscationStep.PATIENT_SENSITIVITY);
     privacy.setSampleTotalSensitivity(DataStore.SECONDARY_ENTITY_SENSITIVITY);
     return privacy;

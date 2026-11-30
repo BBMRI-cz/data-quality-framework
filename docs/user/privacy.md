@@ -110,7 +110,7 @@ biobank data needs some practical compromises to stay useful. These are the ones
   most 1. The invalid-ICD-10 check counts distinct subjects, so its sensitivity is 1. The duplicate-identifier check
   compares only the first identifier of each patient, so its sensitivity is 2. The sample total counts at most 20
   samples per patient, so its sensitivity is 20. If you write your own checks, keep them counting patients, each at
-  most once.
+  most once. Reports sent to the central server state the largest sensitivity among their checks.
 - **The checks themselves must be trustworthy.** Noise protects the result of a check, not its intent. A check written
   to single out one person (for example "count all patients if patient X has diagnosis Y") can defeat the protection.
   Install checks only from sources you trust, and review your own.

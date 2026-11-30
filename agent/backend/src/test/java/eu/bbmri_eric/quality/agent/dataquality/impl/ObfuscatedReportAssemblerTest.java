@@ -122,4 +122,27 @@ class ObfuscatedReportAssemblerTest {
     assertThat(dto.getPrivacy().getPatientTotalSensitivity()).isEqualTo(1);
     assertThat(dto.getPrivacy().getSampleTotalSensitivity()).isEqualTo(20);
   }
+
+  @Test
+  void assemble_shouldUseLargestCheckSensitivity() {
+    Report report = new Report();
+    report.setResults(
+        new ArrayList<>(
+            List.of(
+                new Result(
+                    "Duplicate identifiers",
+                    DuplicateIdentifierCheck.CHECK_ID,
+                    null,
+                    null,
+                    10,
+                    30,
+                    null,
+                    null,
+                    null),
+                new Result("Check A", 1L, null, null, 10, 30, null, null, null))));
+
+    ObfuscatedReportDTO dto = assembler.assemble(report);
+
+    assertThat(dto.getPrivacy().getResultSensitivity()).isEqualTo(2);
+  }
 }

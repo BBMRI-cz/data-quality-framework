@@ -30,6 +30,7 @@ public class PrivacyMetadataDTO {
 
   private NoiseMechanism entityTotalMechanism;
 
+  /** Largest sensitivity among the checks in this report; an upper bound for every check result. */
   private Integer resultSensitivity;
 
   private Integer patientTotalSensitivity;

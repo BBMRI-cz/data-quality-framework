@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 import javax.net.ssl.SSLContext;
 import org.apache.http.conn.ssl.NoopHostnameVerifier;
 import org.apache.http.conn.ssl.SSLConnectionSocketFactory;
@@ -374,6 +375,11 @@ class BlazeFHIRStore implements FHIRServer {
   @Override
   public List<Resource> fetchAllResources(String resourceType, List<String> elements) {
     List<Resource> resources = new ArrayList<>();
+    forEachResource(resourceType, elements, resources::add);
+    return resources;
+  }
+
+  void forEachResource(String resourceType, List<String> elements, Consumer<Resource> action) {
     try {
 
       IQuery<Bundle> query =
@@ -390,7 +396,7 @@ class BlazeFHIRStore implements FHIRServer {
         for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
           Resource resource = entry.getResource();
           if (resource != null) {
-            resources.add(resource);
+            action.accept(resource);
           }
         }
 
@@ -406,7 +412,6 @@ class BlazeFHIRStore implements FHIRServer {
           bundle = null;
         }
       }
-      return resources;
     } catch (Exception e) {
       log.warn("Error fetching resources of type {}: {}", resourceType, e.getMessage(), e);
       throw new RuntimeException(
@@ -442,7 +447,9 @@ class BlazeFHIRStore implements FHIRServer {
   @Override
   public Integer countSecondaryEntities() {
     try {
-      return cappedSampleTotal(fetchAllResources("Specimen", List.of("id", "subject")));
+      Map<String, Integer> counts = new HashMap<>();
+      forEachResource("Specimen", List.of("id", "subject"), r -> addSpecimen(counts, r));
+      return counts.values().stream().mapToInt(Integer::intValue).sum();
     } catch (Exception e) {
       log.error("Failed to count secondary entities in FHIR store: {}", e.getMessage(), e);
       return null;
@@ -450,23 +457,18 @@ class BlazeFHIRStore implements FHIRServer {
   }
 
   /**
-   * Sums per-subject specimen counts, capping each subject's contribution at {@link
+   * Adds a specimen to per-subject counts, capping each subject's contribution at {@link
    * DataStore#SECONDARY_ENTITY_SENSITIVITY}; specimens without an attributable subject are skipped.
    * References are keyed by their id part so different reference forms of one subject cannot split
    * into separate buckets.
    */
-  static int cappedSampleTotal(List<Resource> specimens) {
-    Map<String, Integer> countsBySubject = new HashMap<>();
-    for (Resource resource : specimens) {
-      String subjectId = ((Specimen) resource).getSubject().getReferenceElement().getIdPart();
-      if (subjectId == null || subjectId.isBlank()) {
-        continue;
-      }
-      countsBySubject.merge(subjectId, 1, Integer::sum);
+  static void addSpecimen(Map<String, Integer> countsBySubject, Resource specimen) {
+    String subjectId = ((Specimen) specimen).getSubject().getReferenceElement().getIdPart();
+    if (subjectId == null || subjectId.isBlank()) {
+      return;
     }
-    return countsBySubject.values().stream()
-        .mapToInt(n -> Math.min(n, DataStore.SECONDARY_ENTITY_SENSITIVITY))
-        .sum();
+    countsBySubject.merge(
+        subjectId, 1, (a, b) -> Math.min(a + b, DataStore.SECONDARY_ENTITY_SENSITIVITY));
   }
 
   @Override
