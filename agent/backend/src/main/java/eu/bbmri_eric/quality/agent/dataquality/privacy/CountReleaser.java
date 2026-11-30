@@ -1,5 +1,6 @@
 package eu.bbmri_eric.quality.agent.dataquality.privacy;
 
+import eu.bbmri_eric.quality.agent.settings.NoiseMechanism;
 import java.util.Objects;
 
 /**
@@ -35,5 +36,10 @@ public final class CountReleaser {
     }
     double draw = sampler.sample(count, epsilon, sensitivity);
     return new Release(LowCountSuppression.apply(draw, minThreshold), epsilon, false);
+  }
+
+  /** The mechanism fresh draws from this releaser use, for recording in the noise ledger. */
+  public NoiseMechanism mechanism() {
+    return sampler.mechanism();
   }
 }

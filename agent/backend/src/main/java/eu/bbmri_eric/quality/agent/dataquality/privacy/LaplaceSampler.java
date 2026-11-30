@@ -1,5 +1,6 @@
 package eu.bbmri_eric.quality.agent.dataquality.privacy;
 
+import eu.bbmri_eric.quality.agent.settings.NoiseMechanism;
 import java.util.Objects;
 import java.util.random.RandomGenerator;
 
@@ -24,5 +25,10 @@ public final class LaplaceSampler implements NoiseSampler {
     double u = random.nextDouble() - 0.5;
     double noise = -scale * Math.signum(u) * Math.log(1 - 2 * Math.abs(u));
     return count + noise;
+  }
+
+  @Override
+  public NoiseMechanism mechanism() {
+    return NoiseMechanism.LAPLACE;
   }
 }

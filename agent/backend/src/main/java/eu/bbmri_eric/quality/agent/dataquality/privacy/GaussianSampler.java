@@ -1,5 +1,6 @@
 package eu.bbmri_eric.quality.agent.dataquality.privacy;
 
+import eu.bbmri_eric.quality.agent.settings.NoiseMechanism;
 import java.util.Objects;
 import java.util.random.RandomGenerator;
 
@@ -30,6 +31,11 @@ public final class GaussianSampler implements NoiseSampler {
       throw new IllegalArgumentException("Sensitivity must be positive, got: " + sensitivity);
     }
     return count + random.nextGaussian() * standardDeviation(epsilon, delta, sensitivity);
+  }
+
+  @Override
+  public NoiseMechanism mechanism() {
+    return NoiseMechanism.GAUSSIAN;
   }
 
   /** σ = sensitivity · √(2·ln(1.25/δ)) / ε */

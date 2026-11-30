@@ -1,11 +1,10 @@
 package eu.bbmri_eric.quality.agent.dataquality.impl;
 
-import eu.bbmri_eric.quality.agent.dataquality.domain.NoiseDraw;
-import java.util.Collection;
-import java.util.List;
+import eu.bbmri_eric.quality.agent.dataquality.domain.NoiseLedgerEntry;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-interface NoiseLedgerRepository extends JpaRepository<NoiseDraw, Long> {
-  /** All draws for the given metric keys, newest first ("newest" = highest id, append order). */
-  List<NoiseDraw> findByMetricKeyInOrderByIdDesc(Collection<String> keys);
+interface NoiseLedgerRepository extends JpaRepository<NoiseLedgerEntry, Long> {
+  /** The newest release of a key ("newest" = highest id, append order), if any. */
+  Optional<NoiseLedgerEntry> findFirstByReleaseKeyOrderByIdDesc(String releaseKey);
 }

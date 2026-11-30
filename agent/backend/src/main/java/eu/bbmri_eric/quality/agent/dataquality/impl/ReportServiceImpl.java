@@ -17,6 +17,8 @@ import eu.bbmri_eric.quality.agent.dataquality.dto.ReportResultDetailDTO;
 import eu.bbmri_eric.quality.agent.dataquality.dto.ReportUpdateDTO;
 import eu.bbmri_eric.quality.agent.dataquality.event.NewReportEvent;
 import eu.bbmri_eric.quality.agent.dataquality.exception.ReportGenerationInProgressException;
+import eu.bbmri_eric.quality.agent.dataquality.privacy.ResultHistoryRow;
+import eu.bbmri_eric.quality.agent.dataquality.privacy.TotalsHistoryRow;
 import eu.bbmri_eric.quality.agent.settings.SettingsService;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -178,5 +180,17 @@ class ReportServiceImpl implements ReportService {
             .findById(id)
             .orElseThrow(() -> new EntityNotFoundException("Report not found with id: " + id));
     return obfuscatedReportAssembler.assemble(report);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public List<ResultHistoryRow> findGeneratedResultHistory() {
+    return reportRepository.findResultHistory(ReportStatus.GENERATED);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public List<TotalsHistoryRow> findGeneratedTotalsHistory() {
+    return reportRepository.findTotalsHistory(ReportStatus.GENERATED);
   }
 }

@@ -21,6 +21,9 @@ public sealed interface NoiseSampler permits LaplaceSampler, GaussianSampler {
    */
   double sample(int count, double epsilon, double sensitivity);
 
+  /** The mechanism this sampler implements; recorded with every fresh ledger draw. */
+  NoiseMechanism mechanism();
+
   /**
    * Builds the sampler once for the configured type. The switch is exhaustive: adding a new {@link
    * NoiseMechanism} without handling it here fails compilation instead of silently falling back to

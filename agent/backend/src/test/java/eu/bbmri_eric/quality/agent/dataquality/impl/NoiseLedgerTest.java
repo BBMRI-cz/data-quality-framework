@@ -2,11 +2,12 @@ package eu.bbmri_eric.quality.agent.dataquality.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import eu.bbmri_eric.quality.agent.dataquality.domain.NoiseDraw;
+import eu.bbmri_eric.quality.agent.dataquality.domain.NoiseLedgerEntry;
 import eu.bbmri_eric.quality.agent.dataquality.domain.QualityCheck;
 import eu.bbmri_eric.quality.agent.dataquality.domain.Report;
-import eu.bbmri_eric.quality.agent.dataquality.domain.ReportStatus;
 import eu.bbmri_eric.quality.agent.dataquality.domain.Result;
+import eu.bbmri_eric.quality.agent.dataquality.privacy.ReleaseKey;
+import eu.bbmri_eric.quality.agent.dataquality.privacy.ReleasePolicy;
 import eu.bbmri_eric.quality.agent.settings.NoiseMechanism;
 import eu.bbmri_eric.quality.agent.settings.SettingsService;
 import eu.bbmri_eric.quality.agent.settings.dto.SettingsDTO;
@@ -101,9 +102,9 @@ class NoiseLedgerTest {
     assertThat(second.getObfuscatedNumberOfEntities()).isEqualTo(patients);
     assertThat(second.getObfuscatedNumberOfSecondaryEntities()).isEqualTo(samples);
     assertThat(noiseLedgerRepository.findAll())
-        .extracting(NoiseDraw::getMetricKey)
+        .extracting(NoiseLedgerEntry::getReleaseKey)
         .containsExactlyInAnyOrder(
-            ObfuscationStep.ENTITIES_METRIC_KEY, ObfuscationStep.SECONDARY_ENTITIES_METRIC_KEY);
+            ReleaseKey.PATIENT_TOTAL.value(), ReleaseKey.SAMPLE_TOTAL.value());
   }
 
   @Test
@@ -122,7 +123,7 @@ class NoiseLedgerTest {
         .isNotEqualTo(first.getResults().getFirst().getObfuscatedValue());
     assertThat(noiseLedgerRepository.findAll())
         .hasSize(2)
-        .extracting(NoiseDraw::getMetricKey)
+        .extracting(NoiseLedgerEntry::getReleaseKey)
         .doesNotHaveDuplicates();
   }
 
@@ -133,16 +134,16 @@ class NoiseLedgerTest {
 
     step.execute(report);
 
-    List<NoiseDraw> draws = noiseLedgerRepository.findAll();
+    List<NoiseLedgerEntry> draws = noiseLedgerRepository.findAll();
     assertThat(draws).hasSize(1);
-    NoiseDraw draw = draws.getFirst();
-    assertThat(draw.getMetricKey()).isEqualTo(CheckHash.of("query1", check.getId()));
-    assertThat(draw.getStratum()).isNull();
+    NoiseLedgerEntry draw = draws.getFirst();
+    assertThat(draw.getReleaseKey())
+        .isEqualTo(ReleaseKey.forCheck("query1", check.getId()).value());
     assertThat(draw.getRawValue()).isEqualTo(100);
     assertThat(draw.getReleasedValue())
         .isEqualTo(report.getResults().getFirst().getObfuscatedValue());
     assertThat(draw.getEpsilon()).isEqualTo(8.0);
-    assertThat(draw.getSensitivity()).isEqualTo(ObfuscationStep.RESULT_SENSITIVITY);
+    assertThat(draw.getSensitivity()).isEqualTo(ReleasePolicy.CHECK_RESULT_SENSITIVITY);
     assertThat(draw.getMechanism()).isEqualTo(NoiseMechanism.LAPLACE);
     assertThat(draw.getDrawnAt()).isNotNull();
     assertThat(draw.getReportId()).isEqualTo(report.getId());
@@ -175,47 +176,6 @@ class NoiseLedgerTest {
 
     assertThat(second.getObfuscatedValue()).isEqualTo(first.getObfuscatedValue());
     assertThat(noiseLedgerRepository.findAll()).hasSize(1);
-  }
-
-  @Test
-  void execute_withEmptyLedger_seedsFromGeneratedHistoryAndNeverSeedsAgain() {
-    QualityCheck check = persistCheck("query1");
-    Report previous = new Report();
-    previous.setStatus(ReportStatus.GENERATED);
-    previous.addResult(new Result("c1", check.getId(), 100, 95.5, 80, 50, 0.5, null, null));
-    reportRepository.save(previous);
-
-    Report report = step.execute(reportWithResult(check.getId(), 100));
-
-    assertThat(report.getResults().getFirst().getObfuscatedValue()).isEqualTo(95.5);
-    List<NoiseDraw> seeds = noiseLedgerRepository.findAll();
-    assertThat(seeds).hasSize(1);
-    assertThat(seeds.getFirst().getMetricKey()).isEqualTo(CheckHash.of("query1", check.getId()));
-    assertThat(seeds.getFirst().getRawValue()).isEqualTo(100);
-    assertThat(seeds.getFirst().getReleasedValue()).isEqualTo(95.5);
-    assertThat(seeds.getFirst().getEpsilon()).isEqualTo(0.5);
-    assertThat(seeds.getFirst().getMechanism()).isNull();
-    assertThat(seeds.getFirst().getReportId()).isNull();
-
-    Report second = step.execute(reportWithResult(check.getId(), 100));
-
-    assertThat(second.getResults().getFirst().getObfuscatedValue()).isEqualTo(95.5);
-    assertThat(noiseLedgerRepository.findAll()).hasSize(1);
-  }
-
-  @Test
-  void seedIfEmpty_skipsHistoryOfRemovedChecks() {
-    Report previous = new Report();
-    previous.setStatus(ReportStatus.GENERATED);
-    previous.addResult(new Result("c1", 987_654L, 100, 95.5, 80, 50, 0.5, null, null));
-    reportRepository.save(previous);
-
-    Report report = step.execute(reportWithResult(987_654L, 100));
-
-    assertThat(report.getResults().getFirst().getObfuscatedValue()).isNotEqualTo(95.5);
-    List<NoiseDraw> rows = noiseLedgerRepository.findAll();
-    assertThat(rows).hasSize(1);
-    assertThat(rows.getFirst().getMechanism()).isEqualTo(NoiseMechanism.LAPLACE);
   }
 
   private QualityCheck persistCheck(String query) {
