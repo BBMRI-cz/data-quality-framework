@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import eu.bbmri_eric.quality.agent.dataquality.domain.Report;
 import eu.bbmri_eric.quality.agent.dataquality.domain.Result;
 import eu.bbmri_eric.quality.agent.dataquality.dto.ObfuscatedReportDTO;
+import eu.bbmri_eric.quality.agent.settings.NoiseMechanism;
 import eu.bbmri_eric.quality.agent.settings.domain.Settings;
 import eu.bbmri_eric.quality.agent.settings.impl.SettingsRepository;
 import jakarta.transaction.Transactional;
@@ -60,8 +61,12 @@ class ObfuscatedReportAssemblerTest {
             "minThreshold",
             "checkResultsEpsilon",
             "entityTotalEpsilon",
-            "entityTotalMechanism")
-        .containsExactly("LAPLACE", 1.0, 1e-8, 10, 0.8, 0.1, "LAPLACE");
+            "entityTotalMechanism",
+            "resultSensitivity",
+            "patientTotalSensitivity",
+            "sampleTotalSensitivity")
+        .containsExactly(
+            NoiseMechanism.LAPLACE, 1.0, 1e-8, 10, 0.8, 0.1, NoiseMechanism.LAPLACE, 1, 1, 20);
   }
 
   @Test
@@ -70,36 +75,8 @@ class ObfuscatedReportAssemblerTest {
 
     ObfuscatedReportDTO dto = assembler.assemble(new Report());
 
-    assertThat(dto.getPrivacy().getMechanism()).isEqualTo("GAUSSIAN");
-    assertThat(dto.getPrivacy().getEntityTotalMechanism()).isEqualTo("LAPLACE");
-  }
-
-  @Test
-  void assemble_shouldIncludePerResultEpsilonAndSensitivity() {
-    Report report = new Report();
-    report.setResults(
-        new ArrayList<>(List.of(new Result("Check A", 1L, 100, 90.0, 10, 30, 0.8, null, null))));
-    report.setObfuscatedNumberOfEntities(100);
-
-    ObfuscatedReportDTO dto = assembler.assemble(report);
-
-    assertThat(dto.getResults()).hasSize(1);
-    assertThat(dto.getResults().getFirst().getEpsilon()).isEqualTo(0.8);
-    assertThat(dto.getResults().getFirst().getSensitivity()).isEqualTo(1);
-  }
-
-  @Test
-  void assemble_shouldIncludeTotalEpsilonAndSensitivityWhenTotalsPresent() {
-    Report report = new Report();
-    report.setObfuscatedNumberOfEntities(100);
-    report.setObfuscatedNumberOfSecondaryEntities(250);
-
-    ObfuscatedReportDTO dto = assembler.assemble(report);
-
-    assertThat(dto.getTotalPatientsEpsilon()).isEqualTo(0.1);
-    assertThat(dto.getTotalPatientsSensitivity()).isEqualTo(1);
-    assertThat(dto.getTotalSamplesEpsilon()).isEqualTo(0.1);
-    assertThat(dto.getTotalSamplesSensitivity()).isEqualTo(20);
+    assertThat(dto.getPrivacy().getMechanism()).isEqualTo(NoiseMechanism.GAUSSIAN);
+    assertThat(dto.getPrivacy().getEntityTotalMechanism()).isEqualTo(NoiseMechanism.LAPLACE);
   }
 
   @Test
@@ -121,27 +98,28 @@ class ObfuscatedReportAssemblerTest {
     assertThat(privacy.path("checkResultsEpsilon").asDouble()).isEqualTo(0.8);
     assertThat(privacy.path("entityTotalEpsilon").asDouble()).isEqualTo(0.1);
     assertThat(privacy.path("entityTotalMechanism").asText()).isEqualTo("LAPLACE");
+    assertThat(privacy.path("resultSensitivity").asInt()).isEqualTo(1);
+    assertThat(privacy.path("patientTotalSensitivity").asInt()).isEqualTo(1);
+    assertThat(privacy.path("sampleTotalSensitivity").asInt()).isEqualTo(20);
     JsonNode result = root.path("results").get(0);
-    assertThat(result.path("epsilon").asDouble()).isEqualTo(0.8);
-    assertThat(result.path("sensitivity").asInt()).isEqualTo(1);
-    assertThat(root.path("totalPatientsEpsilon").asDouble()).isEqualTo(0.1);
-    assertThat(root.path("totalPatientsSensitivity").asInt()).isEqualTo(1);
-    assertThat(root.path("totalSamplesEpsilon").asDouble()).isEqualTo(0.1);
-    assertThat(root.path("totalSamplesSensitivity").asInt()).isEqualTo(20);
-  }
-
-  @Test
-  void assemble_shouldOmitMetadataWhenAbsent() {
-    Report report = new Report();
-    report.setResults(
-        new ArrayList<>(List.of(new Result("Check A", 1L, null, null, 10, 30, null, null, null))));
-
-    JsonNode root = jsonMapper.readTree(jsonMapper.writeValueAsString(assembler.assemble(report)));
-
+    assertThat(result.has("epsilon")).isFalse();
+    assertThat(result.has("sensitivity")).isFalse();
     assertThat(root.has("totalPatientsEpsilon")).isFalse();
     assertThat(root.has("totalPatientsSensitivity")).isFalse();
     assertThat(root.has("totalSamplesEpsilon")).isFalse();
     assertThat(root.has("totalSamplesSensitivity")).isFalse();
-    assertThat(root.path("results").get(0).has("epsilon")).isFalse();
+  }
+
+  @Test
+  void assemble_shouldIncludeSensitivitiesWithoutEntityTotals() {
+    Report report = new Report();
+    report.setResults(
+        new ArrayList<>(List.of(new Result("Check A", 1L, null, null, 10, 30, null, null, null))));
+
+    ObfuscatedReportDTO dto = assembler.assemble(report);
+
+    assertThat(dto.getPrivacy().getResultSensitivity()).isEqualTo(1);
+    assertThat(dto.getPrivacy().getPatientTotalSensitivity()).isEqualTo(1);
+    assertThat(dto.getPrivacy().getSampleTotalSensitivity()).isEqualTo(20);
   }
 }

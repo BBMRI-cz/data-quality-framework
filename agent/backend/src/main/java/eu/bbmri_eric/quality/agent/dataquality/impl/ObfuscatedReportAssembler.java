@@ -30,9 +30,8 @@ import org.springframework.stereotype.Component;
  * decimals; check identities are exposed only as a SHA-256 hash of the query text (never the query
  * or the check name); entity totals come from the noisy totals stored on the report.
  *
- * <p>The payload also carries data-independent interpretation metadata: the agent version, the
- * configured privacy parameters with their budget split, and the epsilon and sensitivity of every
- * released value.
+ * <p>The payload also carries data-independent interpretation metadata: the agent version and the
+ * configured privacy parameters with their budget split and query sensitivities.
  */
 @Slf4j
 @Component
@@ -75,41 +74,34 @@ class ObfuscatedReportAssembler {
             results,
             report.getObfuscatedNumberOfEntities(),
             report.getObfuscatedNumberOfSecondaryEntities());
-    addInterpretationMetadata(dto, report);
+    addInterpretationMetadata(dto);
     return dto;
   }
 
   /**
    * Adds the data-independent metadata a recipient needs to interpret the released values: agent
-   * version, configured privacy parameters with the budget split, and per-value
-   * epsilon/sensitivity. Totals metadata is only present when the total itself was released.
+   * version and configured privacy parameters with the budget split and query sensitivities.
    */
-  private void addInterpretationMetadata(ObfuscatedReportDTO dto, Report report) {
+  private void addInterpretationMetadata(ObfuscatedReportDTO dto) {
     SettingsDTO settings = settingsService.getSettings();
     PrivacyParameters parameters = PrivacyParameters.from(settings);
     dto.setAgentVersion(buildProperties.getVersion());
     dto.setPrivacy(privacyMetadata(settings, parameters));
-    double epsilonPerTotal = PrivacyBudget.epsilonPerEntityTotal(parameters.epsilon());
-    if (report.getObfuscatedNumberOfEntities() != null) {
-      dto.setTotalPatientsEpsilon(epsilonPerTotal);
-      dto.setTotalPatientsSensitivity(ObfuscationStep.PATIENT_SENSITIVITY);
-    }
-    if (report.getObfuscatedNumberOfSecondaryEntities() != null) {
-      dto.setTotalSamplesEpsilon(epsilonPerTotal);
-      dto.setTotalSamplesSensitivity(ObfuscationStep.SECONDARY_ENTITY_SENSITIVITY);
-    }
   }
 
   private static PrivacyMetadataDTO privacyMetadata(
       SettingsDTO settings, PrivacyParameters parameters) {
     PrivacyMetadataDTO privacy = new PrivacyMetadataDTO();
-    privacy.setMechanism(parameters.mechanism().name());
+    privacy.setMechanism(parameters.mechanism());
     privacy.setEpsilon(parameters.epsilon());
     privacy.setDelta(parameters.delta());
     privacy.setMinThreshold(settings.getMinThreshold());
     privacy.setCheckResultsEpsilon(PrivacyBudget.epsilonForCheckResults(parameters.epsilon()));
     privacy.setEntityTotalEpsilon(PrivacyBudget.epsilonPerEntityTotal(parameters.epsilon()));
-    privacy.setEntityTotalMechanism(ObfuscationStep.ENTITY_TOTAL_MECHANISM.name());
+    privacy.setEntityTotalMechanism(ObfuscationStep.ENTITY_TOTAL_MECHANISM);
+    privacy.setResultSensitivity(ObfuscationStep.RESULT_SENSITIVITY);
+    privacy.setPatientTotalSensitivity(ObfuscationStep.PATIENT_SENSITIVITY);
+    privacy.setSampleTotalSensitivity(ObfuscationStep.SECONDARY_ENTITY_SENSITIVITY);
     return privacy;
   }
 
@@ -125,11 +117,7 @@ class ObfuscatedReportAssembler {
       boundedRatio = Math.clamp(rounded, 0.0, 1.0);
     }
     return new QualityCheckResultDTO(
-        checkIdWithStratum(result, queriesByCheckId, sha256),
-        result.getCheckName(),
-        boundedRatio,
-        result.getEpsilon(),
-        ObfuscationStep.RESULT_SENSITIVITY);
+        checkIdWithStratum(result, queriesByCheckId, sha256), result.getCheckName(), boundedRatio);
   }
 
   private static Double ratio(Result result, Integer numberOfEntities) {

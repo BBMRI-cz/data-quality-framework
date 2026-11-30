@@ -60,8 +60,6 @@ public class MappingConfig {
             map(source.getVersion().getHash(), destination.getHash());
             map(source.getQualityCheck().getName(), destination.getName());
             map(source.getResult(), destination.getResult());
-            map(source.getEpsilon(), destination.getEpsilon());
-            map(source.getSensitivity(), destination.getSensitivity());
           }
         });
     modelMapper.addMappings(
@@ -88,10 +86,15 @@ public class MappingConfig {
             map(
                 source.getPrivacy().getEntityTotalMechanism(),
                 destination.getPrivacy().getEntityTotalMechanism());
-            map(source.getTotalPatientsEpsilon(), destination.getTotalPatientsEpsilon());
-            map(source.getTotalPatientsSensitivity(), destination.getTotalPatientsSensitivity());
-            map(source.getTotalSamplesEpsilon(), destination.getTotalSamplesEpsilon());
-            map(source.getTotalSamplesSensitivity(), destination.getTotalSamplesSensitivity());
+            map(
+                source.getPrivacy().getResultSensitivity(),
+                destination.getPrivacy().getResultSensitivity());
+            map(
+                source.getPrivacy().getPatientTotalSensitivity(),
+                destination.getPrivacy().getPatientTotalSensitivity());
+            map(
+                source.getPrivacy().getSampleTotalSensitivity(),
+                destination.getPrivacy().getSampleTotalSensitivity());
           }
         });
   }

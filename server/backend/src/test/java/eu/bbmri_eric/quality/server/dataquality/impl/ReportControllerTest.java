@@ -681,7 +681,10 @@ class ReportControllerTest {
             "minThreshold": 10,
             "checkResultsEpsilon": 0.8,
             "entityTotalEpsilon": 0.1,
-            "entityTotalMechanism": "LAPLACE"
+            "entityTotalMechanism": "LAPLACE",
+            "resultSensitivity": 1,
+            "patientTotalSensitivity": 1,
+            "sampleTotalSensitivity": 20
           },
           "results": [
             {
@@ -691,11 +694,7 @@ class ReportControllerTest {
             }
           ],
           "totalPatients": 1000,
-          "totalSamples": 2500,
-          "totalPatientsEpsilon": 0.1,
-          "totalPatientsSensitivity": 1,
-          "totalSamplesEpsilon": 0.1,
-          "totalSamplesSensitivity": 20
+          "totalSamples": 2500
         }
         """;
 
@@ -723,48 +722,9 @@ class ReportControllerTest {
         .andExpect(jsonPath("$.privacy.checkResultsEpsilon").value(0.8))
         .andExpect(jsonPath("$.privacy.entityTotalEpsilon").value(0.1))
         .andExpect(jsonPath("$.privacy.entityTotalMechanism").value("LAPLACE"))
-        .andExpect(jsonPath("$.totalPatientsEpsilon").value(0.1))
-        .andExpect(jsonPath("$.totalPatientsSensitivity").value(1))
-        .andExpect(jsonPath("$.totalSamplesEpsilon").value(0.1))
-        .andExpect(jsonPath("$.totalSamplesSensitivity").value(20));
-  }
-
-  @Test
-  @WithUserDetails("admin")
-  void create_shouldPersistPerResultEpsilonAndSensitivity() throws Exception {
-    String jsonRequest =
-        """
-        {
-          "results": [
-            {
-              "hash": "epsilon-hash",
-              "name": "Check B",
-              "result": 0.5,
-              "epsilon": 0.8,
-              "sensitivity": 1
-            }
-          ]
-        }
-        """;
-
-    String responseContent =
-        mockMvc
-            .perform(
-                post(API_V1_AGENTS_REPORTS, testAgentId)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content(jsonRequest))
-            .andExpect(status().isCreated())
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
-
-    String reportId = objectMapper.readTree(responseContent).get("id").asText();
-
-    mockMvc
-        .perform(get(API_V1_REPORTS_ID, reportId))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.results[0].epsilon").value(0.8))
-        .andExpect(jsonPath("$.results[0].sensitivity").value(1));
+        .andExpect(jsonPath("$.privacy.resultSensitivity").value(1))
+        .andExpect(jsonPath("$.privacy.patientTotalSensitivity").value(1))
+        .andExpect(jsonPath("$.privacy.sampleTotalSensitivity").value(20));
   }
 
   @Test
@@ -820,6 +780,7 @@ class ReportControllerTest {
             {
               "hash": "unknown-in-result-hash",
               "result": 0.95,
+              "epsilon": 0.8,
               "unknownResultField": 42
             }
           ]

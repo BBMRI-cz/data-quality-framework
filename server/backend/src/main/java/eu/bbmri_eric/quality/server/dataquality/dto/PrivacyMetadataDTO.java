@@ -55,6 +55,24 @@ public class PrivacyMetadataDTO {
       requiredMode = Schema.RequiredMode.NOT_REQUIRED)
   private String entityTotalMechanism;
 
+  @Schema(
+      description = "Sensitivity of each quality check result query",
+      example = "1",
+      requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+  private Integer resultSensitivity;
+
+  @Schema(
+      description = "Sensitivity of the patient total query",
+      example = "1",
+      requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+  private Integer patientTotalSensitivity;
+
+  @Schema(
+      description = "Sensitivity of the sample total query",
+      example = "20",
+      requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+  private Integer sampleTotalSensitivity;
+
   public PrivacyMetadataDTO() {}
 
   public String getMechanism() {
@@ -113,6 +131,30 @@ public class PrivacyMetadataDTO {
     this.entityTotalMechanism = entityTotalMechanism;
   }
 
+  public Integer getResultSensitivity() {
+    return resultSensitivity;
+  }
+
+  public void setResultSensitivity(Integer resultSensitivity) {
+    this.resultSensitivity = resultSensitivity;
+  }
+
+  public Integer getPatientTotalSensitivity() {
+    return patientTotalSensitivity;
+  }
+
+  public void setPatientTotalSensitivity(Integer patientTotalSensitivity) {
+    this.patientTotalSensitivity = patientTotalSensitivity;
+  }
+
+  public Integer getSampleTotalSensitivity() {
+    return sampleTotalSensitivity;
+  }
+
+  public void setSampleTotalSensitivity(Integer sampleTotalSensitivity) {
+    this.sampleTotalSensitivity = sampleTotalSensitivity;
+  }
+
   @Override
   public boolean equals(Object obj) {
     if (obj == this) return true;
@@ -124,7 +166,10 @@ public class PrivacyMetadataDTO {
         && Objects.equals(this.minThreshold, that.minThreshold)
         && Objects.equals(this.checkResultsEpsilon, that.checkResultsEpsilon)
         && Objects.equals(this.entityTotalEpsilon, that.entityTotalEpsilon)
-        && Objects.equals(this.entityTotalMechanism, that.entityTotalMechanism);
+        && Objects.equals(this.entityTotalMechanism, that.entityTotalMechanism)
+        && Objects.equals(this.resultSensitivity, that.resultSensitivity)
+        && Objects.equals(this.patientTotalSensitivity, that.patientTotalSensitivity)
+        && Objects.equals(this.sampleTotalSensitivity, that.sampleTotalSensitivity);
   }
 
   @Override
@@ -136,7 +181,10 @@ public class PrivacyMetadataDTO {
         minThreshold,
         checkResultsEpsilon,
         entityTotalEpsilon,
-        entityTotalMechanism);
+        entityTotalMechanism,
+        resultSensitivity,
+        patientTotalSensitivity,
+        sampleTotalSensitivity);
   }
 
   @Override
@@ -162,6 +210,15 @@ public class PrivacyMetadataDTO {
         + ", "
         + "entityTotalMechanism="
         + entityTotalMechanism
+        + ", "
+        + "resultSensitivity="
+        + resultSensitivity
+        + ", "
+        + "patientTotalSensitivity="
+        + patientTotalSensitivity
+        + ", "
+        + "sampleTotalSensitivity="
+        + sampleTotalSensitivity
         + ']';
   }
 }

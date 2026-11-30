@@ -54,21 +54,18 @@ public class Report {
         column = @Column(name = "privacy_entity_total_epsilon")),
     @AttributeOverride(
         name = "entityTotalMechanism",
-        column = @Column(name = "privacy_entity_total_mechanism"))
+        column = @Column(name = "privacy_entity_total_mechanism")),
+    @AttributeOverride(
+        name = "resultSensitivity",
+        column = @Column(name = "privacy_result_sensitivity")),
+    @AttributeOverride(
+        name = "patientTotalSensitivity",
+        column = @Column(name = "privacy_patient_total_sensitivity")),
+    @AttributeOverride(
+        name = "sampleTotalSensitivity",
+        column = @Column(name = "privacy_sample_total_sensitivity"))
   })
   private ReportPrivacy privacy;
-
-  @Column(name = "total_patients_epsilon")
-  private Double totalPatientsEpsilon;
-
-  @Column(name = "total_patients_sensitivity")
-  private Integer totalPatientsSensitivity;
-
-  @Column(name = "total_samples_epsilon")
-  private Double totalSamplesEpsilon;
-
-  @Column(name = "total_samples_sensitivity")
-  private Integer totalSamplesSensitivity;
 
   @OneToMany(
       mappedBy = "report",
@@ -190,78 +187,6 @@ public class Report {
    */
   public void setPrivacy(ReportPrivacy privacy) {
     this.privacy = privacy;
-  }
-
-  /**
-   * Gets the epsilon spent on the released patient total.
-   *
-   * @return the epsilon, or null if not reported
-   */
-  public Double getTotalPatientsEpsilon() {
-    return totalPatientsEpsilon;
-  }
-
-  /**
-   * Sets the epsilon spent on the released patient total.
-   *
-   * @param totalPatientsEpsilon the epsilon to set
-   */
-  public void setTotalPatientsEpsilon(Double totalPatientsEpsilon) {
-    this.totalPatientsEpsilon = totalPatientsEpsilon;
-  }
-
-  /**
-   * Gets the sensitivity of the patient total query.
-   *
-   * @return the sensitivity, or null if not reported
-   */
-  public Integer getTotalPatientsSensitivity() {
-    return totalPatientsSensitivity;
-  }
-
-  /**
-   * Sets the sensitivity of the patient total query.
-   *
-   * @param totalPatientsSensitivity the sensitivity to set
-   */
-  public void setTotalPatientsSensitivity(Integer totalPatientsSensitivity) {
-    this.totalPatientsSensitivity = totalPatientsSensitivity;
-  }
-
-  /**
-   * Gets the epsilon spent on the released sample total.
-   *
-   * @return the epsilon, or null if not reported
-   */
-  public Double getTotalSamplesEpsilon() {
-    return totalSamplesEpsilon;
-  }
-
-  /**
-   * Sets the epsilon spent on the released sample total.
-   *
-   * @param totalSamplesEpsilon the epsilon to set
-   */
-  public void setTotalSamplesEpsilon(Double totalSamplesEpsilon) {
-    this.totalSamplesEpsilon = totalSamplesEpsilon;
-  }
-
-  /**
-   * Gets the sensitivity of the sample total query.
-   *
-   * @return the sensitivity, or null if not reported
-   */
-  public Integer getTotalSamplesSensitivity() {
-    return totalSamplesSensitivity;
-  }
-
-  /**
-   * Sets the sensitivity of the sample total query.
-   *
-   * @param totalSamplesSensitivity the sensitivity to set
-   */
-  public void setTotalSamplesSensitivity(Integer totalSamplesSensitivity) {
-    this.totalSamplesSensitivity = totalSamplesSensitivity;
   }
 
   /**

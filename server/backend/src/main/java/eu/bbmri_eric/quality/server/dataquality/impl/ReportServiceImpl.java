@@ -6,7 +6,6 @@ import eu.bbmri_eric.quality.server.common.dto.PageResponse;
 import eu.bbmri_eric.quality.server.dataquality.ReportService;
 import eu.bbmri_eric.quality.server.dataquality.domain.Agent;
 import eu.bbmri_eric.quality.server.dataquality.domain.QualityCheck;
-import eu.bbmri_eric.quality.server.dataquality.domain.QualityCheckResult;
 import eu.bbmri_eric.quality.server.dataquality.domain.QualityCheckVersion;
 import eu.bbmri_eric.quality.server.dataquality.domain.Report;
 import eu.bbmri_eric.quality.server.dataquality.domain.ReportPrivacy;
@@ -124,16 +123,10 @@ class ReportServiceImpl implements ReportService {
     report.setTotalSamples(createRequest.getTotalSamples());
     report.setAgentVersion(createRequest.getAgentVersion());
     report.setPrivacy(toReportPrivacy(createRequest.getPrivacy()));
-    report.setTotalPatientsEpsilon(createRequest.getTotalPatientsEpsilon());
-    report.setTotalPatientsSensitivity(createRequest.getTotalPatientsSensitivity());
-    report.setTotalSamplesEpsilon(createRequest.getTotalSamplesEpsilon());
-    report.setTotalSamplesSensitivity(createRequest.getTotalSamplesSensitivity());
 
     for (QualityCheckResultDTO resultDTO : createRequest.getResults()) {
       QualityCheckVersion version = resolveVersion(resultDTO.getHash(), resultDTO.getName());
-      QualityCheckResult checkResult = report.addQualityCheckResult(version, resultDTO.getResult());
-      checkResult.setEpsilon(resultDTO.getEpsilon());
-      checkResult.setSensitivity(resultDTO.getSensitivity());
+      report.addQualityCheckResult(version, resultDTO.getResult());
     }
     return report;
   }
@@ -150,6 +143,9 @@ class ReportServiceImpl implements ReportService {
     reportPrivacy.setCheckResultsEpsilon(privacy.getCheckResultsEpsilon());
     reportPrivacy.setEntityTotalEpsilon(privacy.getEntityTotalEpsilon());
     reportPrivacy.setEntityTotalMechanism(privacy.getEntityTotalMechanism());
+    reportPrivacy.setResultSensitivity(privacy.getResultSensitivity());
+    reportPrivacy.setPatientTotalSensitivity(privacy.getPatientTotalSensitivity());
+    reportPrivacy.setSampleTotalSensitivity(privacy.getSampleTotalSensitivity());
     return reportPrivacy;
   }
 

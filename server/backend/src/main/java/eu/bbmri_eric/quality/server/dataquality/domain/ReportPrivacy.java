@@ -25,6 +25,12 @@ public class ReportPrivacy {
 
   private String entityTotalMechanism;
 
+  private Integer resultSensitivity;
+
+  private Integer patientTotalSensitivity;
+
+  private Integer sampleTotalSensitivity;
+
   /** Default constructor for JPA. */
   public ReportPrivacy() {}
 
@@ -154,6 +160,60 @@ public class ReportPrivacy {
     this.entityTotalMechanism = entityTotalMechanism;
   }
 
+  /**
+   * Gets the sensitivity of each quality check result query.
+   *
+   * @return the result sensitivity, or null if not reported
+   */
+  public Integer getResultSensitivity() {
+    return resultSensitivity;
+  }
+
+  /**
+   * Sets the sensitivity of each quality check result query.
+   *
+   * @param resultSensitivity the result sensitivity
+   */
+  public void setResultSensitivity(Integer resultSensitivity) {
+    this.resultSensitivity = resultSensitivity;
+  }
+
+  /**
+   * Gets the sensitivity of the patient total query.
+   *
+   * @return the patient total sensitivity, or null if not reported
+   */
+  public Integer getPatientTotalSensitivity() {
+    return patientTotalSensitivity;
+  }
+
+  /**
+   * Sets the sensitivity of the patient total query.
+   *
+   * @param patientTotalSensitivity the patient total sensitivity
+   */
+  public void setPatientTotalSensitivity(Integer patientTotalSensitivity) {
+    this.patientTotalSensitivity = patientTotalSensitivity;
+  }
+
+  /**
+   * Gets the sensitivity of the sample total query.
+   *
+   * @return the sample total sensitivity, or null if not reported
+   */
+  public Integer getSampleTotalSensitivity() {
+    return sampleTotalSensitivity;
+  }
+
+  /**
+   * Sets the sensitivity of the sample total query.
+   *
+   * @param sampleTotalSensitivity the sample total sensitivity
+   */
+  public void setSampleTotalSensitivity(Integer sampleTotalSensitivity) {
+    this.sampleTotalSensitivity = sampleTotalSensitivity;
+  }
+
   @Override
   public boolean equals(Object o) {
     if (o == null || getClass() != o.getClass()) return false;
@@ -164,7 +224,10 @@ public class ReportPrivacy {
         && Objects.equals(minThreshold, that.minThreshold)
         && Objects.equals(checkResultsEpsilon, that.checkResultsEpsilon)
         && Objects.equals(entityTotalEpsilon, that.entityTotalEpsilon)
-        && Objects.equals(entityTotalMechanism, that.entityTotalMechanism);
+        && Objects.equals(entityTotalMechanism, that.entityTotalMechanism)
+        && Objects.equals(resultSensitivity, that.resultSensitivity)
+        && Objects.equals(patientTotalSensitivity, that.patientTotalSensitivity)
+        && Objects.equals(sampleTotalSensitivity, that.sampleTotalSensitivity);
   }
 
   @Override
@@ -176,6 +239,9 @@ public class ReportPrivacy {
         minThreshold,
         checkResultsEpsilon,
         entityTotalEpsilon,
-        entityTotalMechanism);
+        entityTotalMechanism,
+        resultSensitivity,
+        patientTotalSensitivity,
+        sampleTotalSensitivity);
   }
 }
