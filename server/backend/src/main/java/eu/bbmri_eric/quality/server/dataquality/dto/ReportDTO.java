@@ -34,6 +34,12 @@ public class ReportDTO {
   @Schema(description = "Quality check results for this report")
   private List<QualityCheckResultDTO> results;
 
+  @Schema(description = "Version of the agent that produced this report", example = "0.7.0")
+  private String agentVersion;
+
+  @Schema(description = "Privacy parameters that produced this report, if the agent reported them")
+  private PrivacyMetadataDTO privacy;
+
   public ReportDTO() {}
 
   public String getId() {
@@ -82,5 +88,21 @@ public class ReportDTO {
 
   public void setResults(List<QualityCheckResultDTO> results) {
     this.results = results;
+  }
+
+  public String getAgentVersion() {
+    return agentVersion;
+  }
+
+  public void setAgentVersion(String agentVersion) {
+    this.agentVersion = agentVersion;
+  }
+
+  public PrivacyMetadataDTO getPrivacy() {
+    return privacy;
+  }
+
+  public void setPrivacy(PrivacyMetadataDTO privacy) {
+    this.privacy = privacy;
   }
 }

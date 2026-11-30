@@ -8,6 +8,8 @@ import eu.bbmri_eric.quality.server.dataquality.domain.Agent;
 import eu.bbmri_eric.quality.server.dataquality.domain.QualityCheck;
 import eu.bbmri_eric.quality.server.dataquality.domain.QualityCheckVersion;
 import eu.bbmri_eric.quality.server.dataquality.domain.Report;
+import eu.bbmri_eric.quality.server.dataquality.domain.ReportPrivacy;
+import eu.bbmri_eric.quality.server.dataquality.dto.PrivacyMetadataDTO;
 import eu.bbmri_eric.quality.server.dataquality.dto.QualityCheckResultDTO;
 import eu.bbmri_eric.quality.server.dataquality.dto.ReportCreateRequest;
 import eu.bbmri_eric.quality.server.dataquality.dto.ReportDTO;
@@ -119,12 +121,32 @@ class ReportServiceImpl implements ReportService {
     Report report = new Report();
     report.setTotalPatients(createRequest.getTotalPatients());
     report.setTotalSamples(createRequest.getTotalSamples());
+    report.setAgentVersion(createRequest.getAgentVersion());
+    report.setPrivacy(toReportPrivacy(createRequest.getPrivacy()));
 
     for (QualityCheckResultDTO resultDTO : createRequest.getResults()) {
       QualityCheckVersion version = resolveVersion(resultDTO.getHash(), resultDTO.getName());
       report.addQualityCheckResult(version, resultDTO.getResult());
     }
     return report;
+  }
+
+  private static ReportPrivacy toReportPrivacy(PrivacyMetadataDTO privacy) {
+    if (privacy == null) {
+      return null;
+    }
+    ReportPrivacy reportPrivacy = new ReportPrivacy();
+    reportPrivacy.setMechanism(privacy.getMechanism());
+    reportPrivacy.setEpsilon(privacy.getEpsilon());
+    reportPrivacy.setDelta(privacy.getDelta());
+    reportPrivacy.setMinThreshold(privacy.getMinThreshold());
+    reportPrivacy.setCheckResultsEpsilon(privacy.getCheckResultsEpsilon());
+    reportPrivacy.setEntityTotalEpsilon(privacy.getEntityTotalEpsilon());
+    reportPrivacy.setEntityTotalMechanism(privacy.getEntityTotalMechanism());
+    reportPrivacy.setResultSensitivity(privacy.getResultSensitivity());
+    reportPrivacy.setPatientTotalSensitivity(privacy.getPatientTotalSensitivity());
+    reportPrivacy.setSampleTotalSensitivity(privacy.getSampleTotalSensitivity());
+    return reportPrivacy;
   }
 
   private QualityCheckVersion resolveVersion(String hash, String name) {

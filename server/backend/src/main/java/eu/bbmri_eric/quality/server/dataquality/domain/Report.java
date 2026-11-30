@@ -1,7 +1,10 @@
 package eu.bbmri_eric.quality.server.dataquality.domain;
 
+import jakarta.persistence.AttributeOverride;
+import jakarta.persistence.AttributeOverrides;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
@@ -33,6 +36,36 @@ public class Report {
 
   @Column(name = "total_samples")
   private Integer totalSamples;
+
+  @Column(name = "agent_version")
+  private String agentVersion;
+
+  @Embedded
+  @AttributeOverrides({
+    @AttributeOverride(name = "mechanism", column = @Column(name = "privacy_mechanism")),
+    @AttributeOverride(name = "epsilon", column = @Column(name = "privacy_epsilon")),
+    @AttributeOverride(name = "delta", column = @Column(name = "privacy_delta")),
+    @AttributeOverride(name = "minThreshold", column = @Column(name = "privacy_min_threshold")),
+    @AttributeOverride(
+        name = "checkResultsEpsilon",
+        column = @Column(name = "privacy_check_results_epsilon")),
+    @AttributeOverride(
+        name = "entityTotalEpsilon",
+        column = @Column(name = "privacy_entity_total_epsilon")),
+    @AttributeOverride(
+        name = "entityTotalMechanism",
+        column = @Column(name = "privacy_entity_total_mechanism")),
+    @AttributeOverride(
+        name = "resultSensitivity",
+        column = @Column(name = "privacy_result_sensitivity")),
+    @AttributeOverride(
+        name = "patientTotalSensitivity",
+        column = @Column(name = "privacy_patient_total_sensitivity")),
+    @AttributeOverride(
+        name = "sampleTotalSensitivity",
+        column = @Column(name = "privacy_sample_total_sensitivity"))
+  })
+  private ReportPrivacy privacy;
 
   @OneToMany(
       mappedBy = "report",
@@ -118,6 +151,42 @@ public class Report {
    */
   public void setTotalSamples(Integer totalSamples) {
     this.totalSamples = totalSamples;
+  }
+
+  /**
+   * Gets the version of the agent that produced this report.
+   *
+   * @return the agent version, or null if not reported
+   */
+  public String getAgentVersion() {
+    return agentVersion;
+  }
+
+  /**
+   * Sets the version of the agent that produced this report.
+   *
+   * @param agentVersion the agent version to set
+   */
+  public void setAgentVersion(String agentVersion) {
+    this.agentVersion = agentVersion;
+  }
+
+  /**
+   * Gets the privacy parameters that produced this report.
+   *
+   * @return the privacy metadata, or null if not reported
+   */
+  public ReportPrivacy getPrivacy() {
+    return privacy;
+  }
+
+  /**
+   * Sets the privacy parameters that produced this report.
+   *
+   * @param privacy the privacy metadata to set
+   */
+  public void setPrivacy(ReportPrivacy privacy) {
+    this.privacy = privacy;
   }
 
   /**

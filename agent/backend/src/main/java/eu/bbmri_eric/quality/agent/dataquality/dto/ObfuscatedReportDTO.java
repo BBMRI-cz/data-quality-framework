@@ -1,5 +1,6 @@
 package eu.bbmri_eric.quality.agent.dataquality.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Objects;
@@ -17,6 +18,12 @@ public class ObfuscatedReportDTO {
 
   @Schema(description = "Total number of samples", example = "250")
   private Integer totalSamples;
+
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  private String agentVersion;
+
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  private PrivacyMetadataDTO privacy;
 
   public ObfuscatedReportDTO(List<QualityCheckResultDTO> results) {
     this.results = results;

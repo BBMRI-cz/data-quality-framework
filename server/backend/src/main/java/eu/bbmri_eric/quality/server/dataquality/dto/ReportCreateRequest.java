@@ -22,6 +22,18 @@ public final class ReportCreateRequest {
   @Schema(description = "Total number of samples", requiredMode = Schema.RequiredMode.REQUIRED)
   private Integer totalSamples;
 
+  @Schema(
+      description = "Version of the agent that produced this report",
+      example = "0.7.0",
+      requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+  private String agentVersion;
+
+  @Schema(
+      description = "Privacy parameters that produced this report",
+      requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+  @Valid
+  private PrivacyMetadataDTO privacy;
+
   public ReportCreateRequest() {}
 
   /**
@@ -60,6 +72,14 @@ public final class ReportCreateRequest {
 
   public Integer getTotalSamples() {
     return totalSamples;
+  }
+
+  public String getAgentVersion() {
+    return agentVersion;
+  }
+
+  public PrivacyMetadataDTO getPrivacy() {
+    return privacy;
   }
 
   @Override
