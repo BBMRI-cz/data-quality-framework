@@ -21,7 +21,11 @@
               </header>
 
               <div class="login-form-header">
-                <img src="/logo.svg" alt="Data Quality Agent Logo" class="login-logo" />
+                <img
+                  :src="`${BASE_PATH}/logo.svg`"
+                  alt="Data Quality Agent Logo"
+                  class="login-logo"
+                />
                 <h1 class="login-form-header__title">Welcome</h1>
                 <p class="login-form-header__subtitle">Please sign in to your account</p>
               </div>
@@ -96,6 +100,7 @@
   import LoginInfoPanel from '@/components/LoginInfoPanel.vue';
   import { useLoginForm } from '@/composables/useLoginForm.js';
   import { notificationService } from '@/services/notificationService.js';
+  import { BASE_PATH } from '@/utils/basePath.js';
 
   const route = useRoute();
 

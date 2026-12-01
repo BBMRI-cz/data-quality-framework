@@ -4,7 +4,7 @@
       <!-- Brand -->
       <router-link to="/dashboard" class="sidebar-brand">
         <div class="brand-icon">
-          <img src="/logo.svg" alt="Logo" class="brand-logo" />
+          <img :src="`${BASE_PATH}/logo.svg`" alt="Logo" class="brand-logo" />
         </div>
         <div class="brand-text">
           <h4>Data Quality</h4>
@@ -137,6 +137,7 @@
 <script setup>
   import { ref, onMounted, onUnmounted } from 'vue';
   import Copyright from './Copyright.vue';
+  import { BASE_PATH } from '@/utils/basePath.js';
 
   const showMobileMenu = ref(false);
   const canScrollDown = ref(false);
