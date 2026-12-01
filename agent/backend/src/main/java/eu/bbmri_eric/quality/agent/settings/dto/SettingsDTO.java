@@ -5,6 +5,7 @@ import eu.bbmri_eric.quality.agent.settings.NoiseMechanism;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
@@ -68,6 +69,14 @@ public class SettingsDTO {
       example = "50",
       requiredMode = Schema.RequiredMode.REQUIRED)
   private Integer minThreshold;
+
+  @Min(value = 1, message = "Noise refresh period must be at least 1 day")
+  @Max(value = 3650, message = "Noise refresh period must not exceed 3650 days")
+  @Schema(
+      description =
+          "Days after which a published value gets a scheduled fresh noise draw (default 90)",
+      example = "90")
+  private Integer noiseRefreshPeriodDays;
 
   @Schema(description = "Noise mechanism (LAPLACE or GAUSSIAN)", example = "LAPLACE")
   private NoiseMechanism noiseMechanism;

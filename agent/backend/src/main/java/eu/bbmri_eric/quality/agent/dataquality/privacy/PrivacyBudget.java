@@ -2,16 +2,13 @@ package eu.bbmri_eric.quality.agent.dataquality.privacy;
 
 /**
  * Privacy-budget policy for a single report: how the report's epsilon budget is split between check
- * results and entity totals, and how far a count must drift from its anchor before fresh noise is
- * drawn.
+ * results and entity totals. When published values get fresh noise is decided independently of the
+ * data by {@link NoiseRefreshPolicy}.
  */
 public final class PrivacyBudget {
 
   /** Fraction reserved for the entity totals (each total consumes half of this share). */
   private static final double ENTITY_TOTALS_EPSILON_FRACTION = 0.2;
-
-  /** Base drift (in units of sensitivity 1) that triggers fresh noise. */
-  private static final int NOISE_REFRESH_THRESHOLD = 5;
 
   private PrivacyBudget() {}
 
@@ -23,15 +20,5 @@ public final class PrivacyBudget {
   /** Epsilon share per entity total (half of the totals' 20% share). */
   public static double epsilonPerEntityTotal(double totalEpsilon) {
     return totalEpsilon * ENTITY_TOTALS_EPSILON_FRACTION / 2;
-  }
-
-  /**
-   * Minimum drift from the anchor that triggers a fresh draw for a count with the given
-   * sensitivity. Scaling keeps one individual's contribution below the threshold (e.g. for the
-   * sample total, one donation of up to 20 samples never becomes visible on its own). The same
-   * threshold drives the reuse decision via {@link PreviousRelease#reusableFor}.
-   */
-  public static int refreshThreshold(int sensitivity) {
-    return NOISE_REFRESH_THRESHOLD * sensitivity;
   }
 }

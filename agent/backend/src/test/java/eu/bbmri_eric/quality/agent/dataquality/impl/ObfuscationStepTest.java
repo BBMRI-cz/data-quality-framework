@@ -369,7 +369,7 @@ class ObfuscationStepTest {
   }
 
   @Test
-  void execute_withRawValueDriftBelowThreshold_reusesPreviousObfuscatedValue() {
+  void execute_withRawValueChangedSlightly_reusesPreviousObfuscatedValue() {
     QualityCheck check = persistCheck("query1");
     givenPreviousResultRelease(check, 100, 95.5, 0.5);
 
@@ -384,7 +384,7 @@ class ObfuscationStepTest {
   }
 
   @Test
-  void execute_withRawValueDriftAtThreshold_appliesFreshNoise() {
+  void execute_withRawValueChangedWithoutRefreshRequest_reusesPreviousObfuscatedValue() {
     settingsService.updateSettings(
         SettingsDTO.builder()
             .epsilon(10.0)
@@ -400,11 +400,12 @@ class ObfuscationStepTest {
 
     step.execute(report);
 
-    assertThat(current.getObfuscatedValue()).isNotNull().isNotEqualTo(95.5);
+    assertThat(current.getObfuscatedValue()).isEqualTo(95.5);
+    assertThat(current.getEpsilon()).isEqualTo(0.5);
   }
 
   @Test
-  void execute_withChangedRawValue_appliesFreshNoise() {
+  void execute_withLargeRawValueChange_reusesPreviousObfuscatedValue() {
     settingsService.updateSettings(
         SettingsDTO.builder()
             .epsilon(10.0)
@@ -415,12 +416,14 @@ class ObfuscationStepTest {
     givenPreviousResultRelease(check, 100, 95.5, 0.5);
 
     Report report = new Report();
-    Result current = new Result("c1", check.getId(), 106, null, 80, 50, null, null, null);
+    Result current = new Result("c1", check.getId(), 595, null, 80, 50, null, null, null);
     report.setResults(new ArrayList<>(List.of(current)));
 
     step.execute(report);
 
-    assertThat(current.getObfuscatedValue()).isNotNull().isNotEqualTo(95.5);
+    // Published values are data-independent: only a refresh makes them draw again.
+    assertThat(current.getObfuscatedValue()).isEqualTo(95.5);
+    assertThat(current.getEpsilon()).isEqualTo(0.5);
   }
 
   @Test
@@ -444,7 +447,7 @@ class ObfuscationStepTest {
   }
 
   @Test
-  void execute_withPreviousValueBelowCurrentThreshold_drawsFreshInsteadOfRepublishing() {
+  void execute_withPreviousValueBelowCurrentThreshold_suppressesReusedValueWithoutFreshDraw() {
     settingsService.updateSettings(
         SettingsDTO.builder()
             .epsilon(10.0)
@@ -461,6 +464,8 @@ class ObfuscationStepTest {
     step.execute(report);
 
     assertThat(current.getObfuscatedValue()).isEqualTo(0.0);
+    assertThat(current.getEpsilon()).isEqualTo(0.5);
+    assertThat(noiseLedgerRepository.findAll()).hasSize(1); // suppressed reuse, no new draw
   }
 
   private QualityCheck persistCheck(String query) {
@@ -672,7 +677,7 @@ class ObfuscationStepTest {
   }
 
   @Test
-  void execute_withTotalDriftBelowThreshold_reusesNoisyTotals() {
+  void execute_withTotalsChangedSlightly_reusesNoisyTotals() {
     givenPreviousTotals(4321, 9876, 4330, 9880);
     Report report = step.execute(newReportWithTotals(4323, 9880));
 
@@ -681,32 +686,32 @@ class ObfuscationStepTest {
   }
 
   @Test
-  void execute_withChangedTotals_appliesFreshNoise() {
+  void execute_withChangedTotals_reusesPreviousNoisyTotals() {
     givenPreviousTotals(4321, 9876, 4330, 9880);
     whenSettings(10.0, 50, NoiseMechanism.LAPLACE);
-    // Patient threshold is 5 (sensitivity 1), sample threshold is 100 (5 x sensitivity 20).
+    // Data changes never refresh noise: both totals keep their published values.
     Report report = step.execute(newReportWithTotals(4380, 10_100));
 
-    assertThat(report.getObfuscatedNumberOfEntities()).isBetween(4360, 4400);
-    assertThat(report.getObfuscatedNumberOfSecondaryEntities()).isBetween(9900, 10_300);
-  }
-
-  @Test
-  void execute_withPartiallyChangedTotals_reusesOnlyUnchangedTotal() {
-    givenPreviousTotals(4321, 9876, 4330, 9880);
-    whenSettings(10.0, 50, NoiseMechanism.LAPLACE);
-    // Patients moved past their threshold (59 >= 5) -> fresh; samples moved 4 (< 100) -> reuse.
-    Report report = step.execute(newReportWithTotals(4380, 9880));
-
-    assertThat(report.getObfuscatedNumberOfEntities()).isBetween(4360, 4400);
+    assertThat(report.getObfuscatedNumberOfEntities()).isEqualTo(4330);
     assertThat(report.getObfuscatedNumberOfSecondaryEntities()).isEqualTo(9880);
   }
 
   @Test
-  void execute_withSampleDriftBelowHundred_reusesPreviousTotal() {
+  void execute_withPartiallyChangedTotals_reusesBothTotals() {
     givenPreviousTotals(4321, 9876, 4330, 9880);
     whenSettings(10.0, 50, NoiseMechanism.LAPLACE);
-    // 60 additional samples stay below the scaled sample threshold (100) -> invisible.
+    // Without a refresh request the changed patient total reuses just like the unchanged one.
+    Report report = step.execute(newReportWithTotals(4380, 9880));
+
+    assertThat(report.getObfuscatedNumberOfEntities()).isEqualTo(4330);
+    assertThat(report.getObfuscatedNumberOfSecondaryEntities()).isEqualTo(9880);
+  }
+
+  @Test
+  void execute_withChangedSampleTotal_reusesPreviousTotal() {
+    givenPreviousTotals(4321, 9876, 4330, 9880);
+    whenSettings(10.0, 50, NoiseMechanism.LAPLACE);
+    // 60 additional samples change nothing: totals only redraw on refresh.
     Report report = step.execute(newReportWithTotals(4321, 9936));
 
     assertThat(report.getObfuscatedNumberOfEntities()).isEqualTo(4330);
@@ -723,7 +728,7 @@ class ObfuscationStepTest {
   }
 
   @Test
-  void execute_withPreviousTotalBelowCurrentThreshold_drawsFreshInsteadOfRepublishing() {
+  void execute_withPreviousTotalBelowCurrentThreshold_suppressesPatientTotalWithoutFreshDraw() {
     givenPreviousTotals(40, 60, 40, 60);
     whenSettings(10.0, 50, NoiseMechanism.LAPLACE);
 
@@ -731,6 +736,7 @@ class ObfuscationStepTest {
 
     assertThat(report.getObfuscatedNumberOfEntities()).isEqualTo(0);
     assertThat(report.getObfuscatedNumberOfSecondaryEntities()).isEqualTo(60);
+    assertThat(noiseLedgerRepository.findAll()).hasSize(2); // suppressed reuse, no new draw
   }
 
   @Test

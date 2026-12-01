@@ -77,7 +77,7 @@
               :disabled="healthStore.healthStatus?.status !== 'UP'"
               icon="bi bi-plus"
               text="Generate Report"
-              @click="generateReportWithReset"
+              @click="showGenerateDialog = true"
             />
           </div>
         </div>
@@ -101,7 +101,7 @@
               :disabled="healthStore.healthStatus?.status !== 'UP'"
               icon="bi bi-plus"
               text="Generate First Report"
-              @click="generateReportWithReset"
+              @click="showGenerateDialog = true"
             />
           </template>
         </div>
@@ -127,6 +127,12 @@
         </div>
       </template>
     </div>
+
+    <GenerateReportDialog
+      :show="showGenerateDialog"
+      @close="showGenerateDialog = false"
+      @confirm="handleReportConfirmed"
+    />
   </div>
 </template>
 
@@ -137,6 +143,7 @@
   import StatCard from '@/components/StatCard.vue';
   import QualityCheckCard from '@/components/QualityCheckCard.vue';
   import ActionButton from '@/components/ActionButton.vue';
+  import GenerateReportDialog from '@/components/reports/GenerateReportDialog.vue';
   import { useUserStore } from '@/stores/userStore.js';
   import { useHealthStore } from '@/stores/healthStore.js';
   import { useReportStore } from '@/stores/reportStore.js';
@@ -148,6 +155,7 @@
   import { notificationService } from '@/services/notificationService.js';
 
   const showPasswordModal = ref(false);
+  const showGenerateDialog = ref(false);
   const isLoading = ref(true);
   const categories = ref([]);
   const qualityChecks = ref([]);
@@ -288,7 +296,8 @@
     });
   };
 
-  const generateReportWithReset = async () => {
+  const handleReportConfirmed = async () => {
+    showGenerateDialog.value = false;
     await reportStore.generateReport();
   };
 </script>

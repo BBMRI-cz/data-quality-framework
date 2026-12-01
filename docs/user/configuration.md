@@ -99,6 +99,7 @@ Additionally, as described above, you can override any internal application sett
 | `epsilon`        | Privacy budget (ε). Must be between `0.1` and `10`. When using `GAUSSIAN` noise it must be `<= 1.0`. | `3.0`                       |
 | `delta`          | Delta parameter (δ) - probability of privacy failure. Must be positive and at most `1e-5`.          | `1e-8`                      |
 | `minThreshold`   | Minimum threshold for low count suppression. Must be at least `10`.                                 | `50`                        |
+| `noiseRefreshPeriodDays` | Days after which a published value gets a scheduled fresh noise draw. Must be between `1` and `3650`. | `90`                  |
 | `noiseMechanism` | Noise mechanism used for differential privacy. One of `LAPLACE` or `GAUSSIAN`.                    | `LAPLACE`                   |
 | `databaseType`   | Type of source database the agent connects to. One of `FHIR`, `SQL` or `OMICSBOX`.                 | `FHIR`                      |
 | `sqlUrl`         | SQL database JDBC URL (used when `databaseType` is `SQL`).                                        | (Empty)                     |
@@ -112,6 +113,7 @@ Changing `databaseType` activates all quality checks that can run on the new dat
 *   Override `fhirUrl`: `APP_SETTING_FHIR_URL=http://fhir.example.com`
 *   Override `noiseMechanism`: `APP_SETTING_NOISE_MECHANISM=GAUSSIAN`
 *   Override `minThreshold`: `APP_SETTING_MIN_THRESHOLD=100`
+*   Override `noiseRefreshPeriodDays`: `APP_SETTING_NOISE_REFRESH_PERIOD_DAYS=30`
 *   Override `databaseType`: `APP_SETTING_DATABASE_TYPE=SQL`
 :::
 

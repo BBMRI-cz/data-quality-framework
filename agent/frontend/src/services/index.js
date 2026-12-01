@@ -11,6 +11,7 @@ export { categoryService } from './categoryService.js';
 export { diagnosticsService } from './diagnosticsService.js';
 export { healthService } from './healthService.js';
 export { manifestService } from './manifestService.js';
+export { noiseRefreshService } from './noiseRefreshService.js';
 export { notificationService } from './notificationService.js';
 export { patientService } from './patientService.js';
 export { qualityCheckService } from './qualityCheckService.js';
