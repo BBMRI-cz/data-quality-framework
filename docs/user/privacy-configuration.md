@@ -10,6 +10,7 @@ agent UI, or with environment variables (see [Configuration](./configuration.md)
 |:-----------------|:------------------------------------------------------------------------------|:----------|:-------------------|
 | `epsilon`        | Privacy budget (ε) of one report. Lower means more noise and stronger protection. | `3.0`     | `0.1` – `10`       |
 | `minThreshold`   | Noisy counts below this value are reported as 0.                              | `50`      | `≥ 10`             |
+| `noiseRefreshPeriodDays` | Days after which a published value gets a scheduled fresh noise draw. | `90`      | `1` – `3650`       |
 | `noiseMechanism` | Type of noise, `LAPLACE` or `GAUSSIAN`. Keep `LAPLACE` unless you have a specific reason. | `LAPLACE` |                    |
 | `delta`          | Only used by `GAUSSIAN`: the small probability that the guarantee does not hold. | `1e-8`    | `> 0` and `≤ 1e-5` |
 
@@ -50,6 +51,26 @@ sample totals always use Laplace noise.
 
 ## Repeated reports
 
-The agent resends its previous noisy value until the real count moves by at least 5 (100 for the sample total), so
-stable data costs no further privacy and cannot be averaged out. Data that changes often still gets new noise
-regularly. See [Limits you should know about](./privacy.md#limits-you-should-know-about).
+The agent resends each published value unchanged, so stable data costs no further privacy and cannot be averaged
+out. A value gets fresh noise only when:
+
+- an administrator refreshes it (see below), or
+- `noiseRefreshPeriodDays` days (default 90) have passed since its last draw — the scheduled baseline.
+
+New checks get their first draw immediately. At most one fresh draw happens per value per day, every fresh draw is
+recorded in the noise ledger and spends ε, and the central server cannot trigger a refresh. See
+[Limits you should know about](./privacy.md#limits-you-should-know-about).
+
+## Refresh published values after fixing data
+
+After you fix the data behind your checks (for example a mapping or deduplication problem), the published values
+still show the old noisy draws. To publish fresh values:
+
+1. On the **Quality checks** page, select the affected checks and use **Refresh published values** in the bulk
+   actions bar — or use **Refresh all published values** in the page header to include the patient and sample
+   totals.
+2. The dialog shows how many values will get fresh noise, the ε this refresh will spend, and the ε spent in the
+   last 365 days.
+3. Confirm. The fresh values are sent with the next report; values already drawn today are not redrawn.
+
+Refreshing spends ε, so refresh after data fixes or on the scheduled baseline — not casually.

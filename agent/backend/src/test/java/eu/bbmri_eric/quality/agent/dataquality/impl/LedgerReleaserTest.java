@@ -11,9 +11,12 @@ import eu.bbmri_eric.quality.agent.dataquality.NoiseLedger;
 import eu.bbmri_eric.quality.agent.dataquality.dto.NoiseDrawDTO;
 import eu.bbmri_eric.quality.agent.dataquality.privacy.CountReleaser;
 import eu.bbmri_eric.quality.agent.dataquality.privacy.LaplaceSampler;
+import eu.bbmri_eric.quality.agent.dataquality.privacy.NoiseRefreshPolicy;
 import eu.bbmri_eric.quality.agent.dataquality.privacy.PreviousRelease;
 import eu.bbmri_eric.quality.agent.dataquality.privacy.ReleaseKey;
+import eu.bbmri_eric.quality.agent.dataquality.privacy.ReleaseRequest;
 import eu.bbmri_eric.quality.agent.settings.NoiseMechanism;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.SplittableRandom;
 import java.util.random.RandomGenerator;
@@ -23,11 +26,18 @@ import org.mockito.ArgumentCaptor;
 class LedgerReleaserTest {
 
   private static final ReleaseKey KEY = ReleaseKey.forCheck("query1", 1L);
+  private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 30, 12, 0);
 
   private final NoiseLedger ledger = mock(NoiseLedger.class);
-  private final LedgerReleaser releaser =
-      new LedgerReleaser(
-          new CountReleaser(new LaplaceSampler(new SplittableRandom(42)), 10), ledger, 7L);
+  private final LedgerReleaser releaser = newReleaser(new SplittableRandom(42));
+
+  private LedgerReleaser newReleaser(RandomGenerator random) {
+    return new LedgerReleaser(
+        new CountReleaser(new LaplaceSampler(random), 10),
+        ledger,
+        7L,
+        new NoiseRefreshPolicy(NOW, 90));
+  }
 
   @Test
   void release_withoutPrevious_appendsFreshDrawWithAllFields() {
@@ -48,9 +58,9 @@ class LedgerReleaserTest {
   }
 
   @Test
-  void release_withReusablePrevious_reusesValueAndAppendsNothing() {
+  void release_previousDrawnToday_reusesValueAndAppendsNothing() {
     when(ledger.findLatestRelease(KEY))
-        .thenReturn(Optional.of(new PreviousRelease(95.5, 100, 0.5)));
+        .thenReturn(Optional.of(new PreviousRelease(95.5, 0.5, NOW.minusHours(3))));
 
     CountReleaser.Release release = releaser.release(new ReleaseRequest(KEY, 103, 0.5, 1));
 
@@ -61,11 +71,37 @@ class LedgerReleaserTest {
   }
 
   @Test
-  void release_withPreviousBeyondThreshold_appendsFreshDraw() {
+  void release_previousOnEarlierDayWithoutRequest_reusesValueForAnyCount() {
     when(ledger.findLatestRelease(KEY))
-        .thenReturn(Optional.of(new PreviousRelease(95.5, 100, 0.5)));
+        .thenReturn(Optional.of(new PreviousRelease(95.5, 0.5, NOW.minusDays(3))));
+    when(ledger.findRefreshRequest(KEY)).thenReturn(Optional.empty());
 
     CountReleaser.Release release = releaser.release(new ReleaseRequest(KEY, 200, 0.5, 1));
+
+    assertThat(release.value()).isEqualTo(95.5);
+    assertThat(release.reused()).isTrue();
+    verify(ledger, never()).append(any());
+  }
+
+  @Test
+  void release_previousBeyondRefreshPeriod_appendsFreshDrawWithoutRequest() {
+    when(ledger.findLatestRelease(KEY))
+        .thenReturn(Optional.of(new PreviousRelease(95.5, 0.5, NOW.minusDays(91))));
+    when(ledger.findRefreshRequest(KEY)).thenReturn(Optional.empty());
+
+    CountReleaser.Release release = releaser.release(new ReleaseRequest(KEY, 100, 0.5, 1));
+
+    assertThat(release.reused()).isFalse();
+    verify(ledger).append(any(NoiseDrawDTO.class));
+  }
+
+  @Test
+  void release_refreshRequestAfterPreviousDraw_appendsFreshDrawWithinPeriod() {
+    when(ledger.findLatestRelease(KEY))
+        .thenReturn(Optional.of(new PreviousRelease(95.5, 0.5, NOW.minusDays(3))));
+    when(ledger.findRefreshRequest(KEY)).thenReturn(Optional.of(NOW.minusHours(1)));
+
+    CountReleaser.Release release = releaser.release(new ReleaseRequest(KEY, 100, 0.5, 1));
 
     assertThat(release.reused()).isFalse();
     verify(ledger).append(any(NoiseDrawDTO.class));
@@ -77,8 +113,7 @@ class LedgerReleaserTest {
     // Laplace with scale 1 (sensitivity 1, ε 1): u = nextDouble() - 0.5 → draw = 50 + 0.6.
     when(random.nextDouble()).thenReturn(0.5 + (1 - Math.exp(-0.6)) / 2);
     when(ledger.findLatestRelease(KEY)).thenReturn(Optional.empty());
-    LedgerReleaser roundedReleaser =
-        new LedgerReleaser(new CountReleaser(new LaplaceSampler(random), 10), ledger, 7L);
+    LedgerReleaser roundedReleaser = newReleaser(random);
 
     CountReleaser.Release release =
         roundedReleaser.releaseRounded(new ReleaseRequest(KEY, 50, 1.0, 1));

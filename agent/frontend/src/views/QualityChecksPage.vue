@@ -30,6 +30,13 @@
           style="display: none"
           @change="handleImport"
         />
+        <ActionButton
+          variant="secondary"
+          icon="bi bi-arrow-repeat"
+          text="Refresh all published values"
+          :loading="refreshingAll"
+          @click="handleRefreshAll"
+        />
         <ActionButton to="/quality-checks/new" icon="bi bi-plus" text="Add Quality Check" />
       </div>
 
@@ -60,8 +67,16 @@
         :fetch-all-ids="handleFetchAllIds"
         @page-change="handlePageChange"
         @bulk-update="handleBulkUpdate"
+        @refresh-noise="handleRefreshNoise"
       />
     </div>
+
+    <NoiseRefreshModal
+      v-if="noiseRefresh"
+      :check-ids="noiseRefresh.checkIds"
+      :include-totals="noiseRefresh.includeTotals"
+      @close="closeNoiseRefresh"
+    />
   </div>
 </template>
 
@@ -69,6 +84,7 @@
   import { ref, computed, onMounted, watch } from 'vue';
   import { useRoute, useRouter } from 'vue-router';
   import QualityCheckTable from '@/components/QualityCheckTable.vue';
+  import NoiseRefreshModal from '@/components/quality-checks/NoiseRefreshModal.vue';
   import PageHeader from '@/components/PageHeader.vue';
   import StatCard from '@/components/StatCard.vue';
   import ActionButton from '@/components/ActionButton.vue';
@@ -98,6 +114,8 @@
   const exporting = ref(false);
   const importing = ref(false);
   const fileInput = ref(null);
+  const refreshingAll = ref(false);
+  const noiseRefresh = ref(null);
 
   const categoryNameForApi = computed(() => {
     if (selectedCategoryName.value === 'none') {
@@ -142,6 +160,37 @@
     } finally {
       bulkUpdating.value = false;
     }
+  };
+
+  const handleRefreshNoise = (ids) => {
+    noiseRefresh.value = { checkIds: ids, includeTotals: false };
+  };
+
+  const handleRefreshAll = async () => {
+    refreshingAll.value = true;
+    try {
+      const first = await qualityCheckService.getAll({ page: 0, size: 1 });
+      const total = first.page.totalElements ?? 0;
+      let ids = [];
+      if (total > 0) {
+        const all = await qualityCheckService.getAll({ page: 0, size: total });
+        ids = all.items.map((check) => check.id);
+      }
+      noiseRefresh.value = { checkIds: ids, includeTotals: true };
+    } catch (error) {
+      console.error('Failed to load all quality checks:', error);
+      notificationService.error(
+        'Load Failed',
+        'Unable to load all quality checks. Please try again.'
+      );
+    } finally {
+      refreshingAll.value = false;
+    }
+  };
+
+  const closeNoiseRefresh = () => {
+    noiseRefresh.value = null;
+    tableRef.value?.clearSelection();
   };
 
   const handleExport = async () => {

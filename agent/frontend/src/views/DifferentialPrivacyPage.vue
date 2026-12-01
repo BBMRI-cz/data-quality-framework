@@ -70,6 +70,19 @@
                 required
               />
 
+              <FormField
+                id="noiseRefreshPeriodDays"
+                v-model.number="privacySettings.noiseRefreshPeriodDays"
+                type="number"
+                min="1"
+                max="3650"
+                label="Scheduled noise refresh (days)"
+                icon="bi-arrow-repeat"
+                placeholder="90"
+                help-text="Published values are redrawn automatically after this many days. Default 90 (quarterly)."
+                required
+              />
+
               <FormSelect
                 id="noiseMechanism"
                 v-model="privacySettings.noiseMechanism"
@@ -123,6 +136,7 @@
     epsilon: 1.0,
     delta: '1e-8',
     minThreshold: 10,
+    noiseRefreshPeriodDays: 90,
     noiseMechanism: 'LAPLACE',
   });
 
@@ -140,6 +154,20 @@
         return;
       }
 
+      const refreshPeriodDays = Number(privacySettings.noiseRefreshPeriodDays);
+      if (
+        !Number.isInteger(refreshPeriodDays) ||
+        refreshPeriodDays < 1 ||
+        refreshPeriodDays > 3650
+      ) {
+        notificationService.error(
+          'Invalid Scheduled Noise Refresh',
+          'Scheduled noise refresh must be a whole number of days between 1 and 3650. Please correct the value and try again.'
+        );
+        isSaving.value = false;
+        return;
+      }
+
       const current = await settingsStore.fetchSettings();
       const payload = {
         fhirUrl: current.fhirUrl,
@@ -148,6 +176,7 @@
         epsilon: privacySettings.epsilon,
         delta: parsedDelta,
         minThreshold: privacySettings.minThreshold,
+        noiseRefreshPeriodDays: refreshPeriodDays,
         noiseMechanism: privacySettings.noiseMechanism,
       };
 
@@ -175,6 +204,7 @@
         privacySettings.epsilon = data.epsilon ?? 3.0;
         privacySettings.delta = data.delta != null ? String(data.delta) : '1e-8';
         privacySettings.minThreshold = data.minThreshold ?? 50;
+        privacySettings.noiseRefreshPeriodDays = data.noiseRefreshPeriodDays ?? 90;
         privacySettings.noiseMechanism = data.noiseMechanism ?? 'LAPLACE';
       }
       return true;

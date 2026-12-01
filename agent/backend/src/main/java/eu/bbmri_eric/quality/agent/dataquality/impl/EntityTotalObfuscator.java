@@ -4,10 +4,14 @@ import eu.bbmri_eric.quality.agent.dataquality.NoiseLedger;
 import eu.bbmri_eric.quality.agent.dataquality.domain.Report;
 import eu.bbmri_eric.quality.agent.dataquality.privacy.CountReleaser;
 import eu.bbmri_eric.quality.agent.dataquality.privacy.LaplaceSampler;
+import eu.bbmri_eric.quality.agent.dataquality.privacy.NoiseRefreshPolicy;
 import eu.bbmri_eric.quality.agent.dataquality.privacy.PrivacyBudget;
 import eu.bbmri_eric.quality.agent.dataquality.privacy.PrivacyParameters;
 import eu.bbmri_eric.quality.agent.dataquality.privacy.ReleaseKey;
 import eu.bbmri_eric.quality.agent.dataquality.privacy.ReleasePolicy;
+import eu.bbmri_eric.quality.agent.dataquality.privacy.ReleaseRequest;
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.random.RandomGenerator;
 import org.springframework.stereotype.Component;
 
@@ -20,10 +24,12 @@ class EntityTotalObfuscator {
 
   private final NoiseLedger noiseLedger;
   private final RandomGenerator randomGenerator;
+  private final Clock clock;
 
-  EntityTotalObfuscator(NoiseLedger noiseLedger, RandomGenerator randomGenerator) {
+  EntityTotalObfuscator(NoiseLedger noiseLedger, RandomGenerator randomGenerator, Clock clock) {
     this.noiseLedger = noiseLedger;
     this.randomGenerator = randomGenerator;
+    this.clock = clock;
   }
 
   /** Releases both totals (or leaves them null when the raw count is missing). */
@@ -32,7 +38,10 @@ class EntityTotalObfuscator {
     // deviation would be several times larger than the Laplace scale and ruin utility.
     CountReleaser releaser =
         new CountReleaser(new LaplaceSampler(randomGenerator), parameters.minThreshold());
-    LedgerReleaser ledgerReleaser = new LedgerReleaser(releaser, noiseLedger, report.getId());
+    NoiseRefreshPolicy refreshPolicy =
+        new NoiseRefreshPolicy(LocalDateTime.now(clock), parameters.refreshPeriodDays());
+    LedgerReleaser ledgerReleaser =
+        new LedgerReleaser(releaser, noiseLedger, report.getId(), refreshPolicy);
     double epsilonPerTotal = PrivacyBudget.epsilonPerEntityTotal(parameters.epsilon());
     report.setObfuscatedNumberOfEntities(
         release(patientTotal(report), ledgerReleaser, epsilonPerTotal));

@@ -2,6 +2,7 @@ package eu.bbmri_eric.quality.agent.dataquality.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import eu.bbmri_eric.quality.agent.dataquality.NoiseLedger;
 import eu.bbmri_eric.quality.agent.dataquality.domain.NoiseLedgerEntry;
 import eu.bbmri_eric.quality.agent.dataquality.domain.QualityCheck;
 import eu.bbmri_eric.quality.agent.dataquality.domain.Report;
@@ -12,6 +13,7 @@ import eu.bbmri_eric.quality.agent.settings.NoiseMechanism;
 import eu.bbmri_eric.quality.agent.settings.SettingsService;
 import eu.bbmri_eric.quality.agent.settings.dto.SettingsDTO;
 import jakarta.transaction.Transactional;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.SplittableRandom;
@@ -39,6 +41,7 @@ class NoiseLedgerTest {
   }
 
   @Autowired private ObfuscationStep step;
+  @Autowired private NoiseLedger noiseLedger;
   @Autowired private SettingsService settingsService;
   @Autowired private ReportRepository reportRepository;
   @Autowired private QualityCheckRepository qualityCheckRepository;
@@ -150,17 +153,74 @@ class NoiseLedgerTest {
   }
 
   @Test
-  void reuse_appendsNoLedgerRow() {
+  void reuse_appendsNoLedgerRowEvenForLargeCountChange() {
     QualityCheck check = persistCheck("query1");
     Report first = reportWithResult(check.getId(), 100);
     step.execute(first);
     double released = first.getResults().getFirst().getObfuscatedValue();
 
-    Report second = reportWithResult(check.getId(), 103);
+    Report second = reportWithResult(check.getId(), 500);
     step.execute(second);
 
     assertThat(second.getResults().getFirst().getObfuscatedValue()).isEqualTo(released);
     assertThat(noiseLedgerRepository.findAll()).hasSize(1);
+  }
+
+  @Test
+  void newCheck_drawsFreshNoiseOnItsFirstReport() {
+    QualityCheck check = persistCheck("query1");
+
+    Report report = step.execute(reportWithResult(check.getId(), 100));
+
+    assertThat(report.getResults().getFirst().getObfuscatedValue()).isNotNull();
+    assertThat(noiseLedgerRepository.findAll()).hasSize(1);
+  }
+
+  @Test
+  void manualRefresh_afterRecentDraw_drawsOnceThenReuses() {
+    QualityCheck check = persistCheck("query1");
+    Report first = reportWithResult(check.getId(), 100);
+    step.execute(first);
+    backdateLastDraw(3); // within the refresh period: only the request can trigger a redraw
+
+    noiseLedger.requestRefresh(ReleaseKey.forCheck("query1", check.getId()));
+
+    Report second = step.execute(reportWithResult(check.getId(), 120));
+    assertThat(noiseLedgerRepository.findAll()).hasSize(2); // exactly one new draw
+
+    Report third = step.execute(reportWithResult(check.getId(), 999));
+    assertThat(third.getResults().getFirst().getObfuscatedValue())
+        .isEqualTo(second.getResults().getFirst().getObfuscatedValue());
+    assertThat(noiseLedgerRepository.findAll()).hasSize(2); // request consumed, no further spend
+  }
+
+  @Test
+  void elapsedRefreshPeriod_drawsFreshWithoutAnyRequest() {
+    QualityCheck check = persistCheck("query1");
+    Report first = reportWithResult(check.getId(), 100);
+    step.execute(first);
+    backdateLastDraw(91); // beyond the configured noiseRefreshPeriodDays
+
+    Report second = step.execute(reportWithResult(check.getId(), 100));
+    assertThat(noiseLedgerRepository.findAll()).hasSize(2);
+
+    Report third = step.execute(reportWithResult(check.getId(), 101));
+    assertThat(third.getResults().getFirst().getObfuscatedValue())
+        .isEqualTo(second.getResults().getFirst().getObfuscatedValue());
+    assertThat(noiseLedgerRepository.findAll()).hasSize(2);
+  }
+
+  @Test
+  void sameDayRefreshRequest_doesNotDrawAgainToday() {
+    QualityCheck check = persistCheck("query1");
+    Report first = step.execute(reportWithResult(check.getId(), 100));
+    double released = first.getResults().getFirst().getObfuscatedValue();
+
+    noiseLedger.requestRefresh(ReleaseKey.forCheck("query1", check.getId()));
+
+    Report second = step.execute(reportWithResult(check.getId(), 120));
+    assertThat(second.getResults().getFirst().getObfuscatedValue()).isEqualTo(released);
+    assertThat(noiseLedgerRepository.findAll()).hasSize(1); // one draw per day at most
   }
 
   @Test
@@ -180,6 +240,13 @@ class NoiseLedgerTest {
 
   private QualityCheck persistCheck(String query) {
     return qualityCheckRepository.save(new QualityCheck("c1", "Check 1", query));
+  }
+
+  /** Moves the single recorded draw into the past, simulating elapsed time within the test. */
+  private void backdateLastDraw(int days) {
+    NoiseLedgerEntry last = noiseLedgerRepository.findAll().getFirst();
+    last.setDrawnAt(LocalDateTime.now().minusDays(days));
+    noiseLedgerRepository.saveAndFlush(last);
   }
 
   private Report reportWithResult(Long checkId, int rawValue) {
