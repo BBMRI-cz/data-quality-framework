@@ -123,7 +123,29 @@ describe('GenerateReportDialog', () => {
     expect(wrapper.emitted('confirm')).toBeTruthy();
   });
 
-  it('emits confirm without a POST when only draw-due rows are ticked', async () => {
+  it('emits confirm without a POST when only draw-due check rows are ticked', async () => {
+    noiseRefreshService.getPlan.mockResolvedValue({
+      epsilonSpentLast365Days: 0,
+      values: [
+        { checkId: 1, name: 'Check A', epsilon: 0.1, drawDue: true },
+        { checkId: null, name: 'Patient and sample totals', epsilon: 2.0, drawDue: false },
+      ],
+    });
+    const wrapper = mountDialog();
+    await flushPromises();
+
+    checkboxFor('Patient and sample totals').click(); // untick the not-due totals row
+    await flushPromises();
+
+    findButtonByText('Generate report').click();
+    await flushPromises();
+
+    expect(noiseRefreshService.refresh).not.toHaveBeenCalled();
+    expect(wrapper.emitted('confirm')).toBeTruthy();
+  });
+
+  it('posts the ticked totals row alone when every check row is unticked', async () => {
+    noiseRefreshService.refresh.mockResolvedValue(undefined);
     const wrapper = mountDialog();
     await flushPromises();
 
@@ -134,8 +156,35 @@ describe('GenerateReportDialog', () => {
     findButtonByText('Generate report').click();
     await flushPromises();
 
-    expect(noiseRefreshService.refresh).not.toHaveBeenCalled();
+    expect(noiseRefreshService.refresh).toHaveBeenCalledWith({
+      checkIds: [],
+      includeTotals: true,
+    });
     expect(wrapper.emitted('confirm')).toBeTruthy();
+  });
+
+  it('posts every check id of a ticked group sharing one draw', async () => {
+    noiseRefreshService.getPlan.mockResolvedValue({
+      epsilonSpentLast365Days: 0,
+      values: [
+        { checkId: 1, checkIds: [1, 4], name: 'Check A, Check D', epsilon: 4.0, drawDue: false },
+        { checkId: null, name: 'Patient and sample totals', epsilon: 2.0, drawDue: false },
+      ],
+    });
+    noiseRefreshService.refresh.mockResolvedValue(undefined);
+    mountDialog();
+    await flushPromises();
+
+    checkboxFor('Patient and sample totals').click(); // untick the totals row
+    await flushPromises();
+
+    findButtonByText('Generate report').click();
+    await flushPromises();
+
+    expect(noiseRefreshService.refresh).toHaveBeenCalledWith({
+      checkIds: [1, 4],
+      includeTotals: false,
+    });
   });
 
   it('keeps the dialog open and shows a toast when the POST fails', async () => {

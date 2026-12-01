@@ -122,6 +122,43 @@ class NoiseRefreshControllerTest {
 
   @Test
   @WithMockUser(username = "admin")
+  void plan_withPendingRefreshRequest_releasedCheckIsDueAgain() throws Exception {
+    QualityCheck check = qualityCheckRepository.save(new QualityCheck("c1", "Check 1", "query1"));
+    ReleaseKey key = ReleaseKey.forCheck("query1", check.getId());
+    givenDraw(key, 8.0);
+    noiseLedger.requestRefresh(key);
+
+    mockMvc
+        .perform(get(ENDPOINT))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.values[0].drawDue").value(true));
+  }
+
+  @Test
+  @WithMockUser(username = "admin")
+  void plan_withTwoChecksSharingAQuery_emitsOneGroupedRowWithTheFirstCheckEpsilon()
+      throws Exception {
+    QualityCheck first = qualityCheckRepository.save(new QualityCheck("c1", "Check 1", "same"));
+    QualityCheck second = qualityCheckRepository.save(new QualityCheck("c2", "Check 2", "same"));
+
+    // The two checks share one draw: one row priced with the first check's 4.0, so the sum over
+    // the rows (4.0 + 2.0 totals) counts the shared draw exactly once.
+    mockMvc
+        .perform(get(ENDPOINT))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.values.length()").value(2))
+        .andExpect(jsonPath("$.values[0].checkId").value(first.getId()))
+        .andExpect(jsonPath("$.values[0].checkIds[0]").value(first.getId()))
+        .andExpect(jsonPath("$.values[0].checkIds[1]").value(second.getId()))
+        .andExpect(jsonPath("$.values[0].name").value("c1, c2"))
+        .andExpect(jsonPath("$.values[0].epsilon").value(4.0))
+        .andExpect(jsonPath("$.values[0].drawDue").value(true))
+        .andExpect(jsonPath("$.values[1].name").value(TOTALS_NAME))
+        .andExpect(jsonPath("$.values[1].epsilon").value(2.0));
+  }
+
+  @Test
+  @WithMockUser(username = "admin")
   void requestRefresh_recordsOneRequestPerSelectedKey_andReturnsNoContent() throws Exception {
     QualityCheck check = qualityCheckRepository.save(new QualityCheck("c1", "Check 1", "query1"));
 

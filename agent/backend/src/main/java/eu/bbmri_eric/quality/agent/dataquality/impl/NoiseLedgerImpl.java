@@ -46,13 +46,12 @@ class NoiseLedgerImpl implements NoiseLedger {
     NoiseLedgerEntry entry = modelMapper.map(draw, NoiseLedgerEntry.class);
     entry.setDrawnAt(LocalDateTime.now(clock));
     noiseLedgerRepository.save(entry);
+    consumeRefreshRequest(draw.getReleaseKey());
   }
 
   @Override
-  public Optional<LocalDateTime> findRefreshRequest(ReleaseKey key) {
-    return noiseRefreshRequestRepository
-        .findById(key.value())
-        .map(NoiseRefreshRequest::getRequestedAt);
+  public boolean hasRefreshRequest(ReleaseKey key) {
+    return noiseRefreshRequestRepository.existsById(key.value());
   }
 
   @Override
@@ -63,5 +62,12 @@ class NoiseLedgerImpl implements NoiseLedger {
             .orElseGet(() -> new NoiseRefreshRequest(key.value()));
     request.setRequestedAt(LocalDateTime.now(clock));
     noiseRefreshRequestRepository.save(request);
+  }
+
+  /** A fresh draw satisfies the pending request of its key, whatever the stored timestamps say. */
+  private void consumeRefreshRequest(String releaseKey) {
+    if (noiseRefreshRequestRepository.existsById(releaseKey)) {
+      noiseRefreshRequestRepository.deleteById(releaseKey);
+    }
   }
 }

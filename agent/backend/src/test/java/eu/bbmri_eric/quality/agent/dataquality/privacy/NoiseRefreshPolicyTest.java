@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDateTime;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class NoiseRefreshPolicyTest {
@@ -20,33 +19,33 @@ class NoiseRefreshPolicyTest {
 
   @Test
   void freshDrawDue_neverReleased_isDue() {
-    assertThat(policy.freshDrawDue(null, Optional.empty())).isTrue();
+    assertThat(policy.freshDrawDue(null, false)).isTrue();
   }
 
   @Test
-  void freshDrawDue_drawnEarlierTodayWithFreshRequest_isDue() {
+  void freshDrawDue_drawnEarlierTodayWithPendingRequest_isDue() {
     PreviousRelease drawnToday = new PreviousRelease(95.5, 0.5, NOW.minusHours(2));
-    assertThat(policy.freshDrawDue(drawnToday, Optional.of(NOW.minusMinutes(30)))).isTrue();
+    assertThat(policy.freshDrawDue(drawnToday, true)).isTrue();
   }
 
   @Test
   void freshDrawDue_drawnPeriodAgo_isDueWithoutRequest() {
-    assertThat(policy.freshDrawDue(drawnDaysAgo(PERIOD_DAYS), Optional.empty())).isTrue();
+    assertThat(policy.freshDrawDue(drawnDaysAgo(PERIOD_DAYS), false)).isTrue();
   }
 
   @Test
   void freshDrawDue_drawnJustWithinPeriod_isNotDueWithoutRequest() {
-    assertThat(policy.freshDrawDue(drawnDaysAgo(PERIOD_DAYS - 1), Optional.empty())).isFalse();
+    assertThat(policy.freshDrawDue(drawnDaysAgo(PERIOD_DAYS - 1), false)).isFalse();
   }
 
   @Test
-  void freshDrawDue_requestAfterDraw_isDueBeforePeriodElapsed() {
-    assertThat(policy.freshDrawDue(drawnDaysAgo(3), Optional.of(NOW.minusDays(1)))).isTrue();
+  void freshDrawDue_pendingRequest_isDueBeforePeriodElapsed() {
+    assertThat(policy.freshDrawDue(drawnDaysAgo(3), true)).isTrue();
   }
 
   @Test
-  void freshDrawDue_requestBeforeLatestDraw_isNotDue() {
-    assertThat(policy.freshDrawDue(drawnDaysAgo(3), Optional.of(NOW.minusDays(5)))).isFalse();
+  void freshDrawDue_noPendingRequest_drawnRecently_isNotDue() {
+    assertThat(policy.freshDrawDue(drawnDaysAgo(3), false)).isFalse();
   }
 
   @Test

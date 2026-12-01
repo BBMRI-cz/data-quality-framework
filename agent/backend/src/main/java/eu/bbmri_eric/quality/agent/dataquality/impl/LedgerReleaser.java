@@ -7,8 +7,6 @@ import eu.bbmri_eric.quality.agent.dataquality.privacy.NoiseRefreshPolicy;
 import eu.bbmri_eric.quality.agent.dataquality.privacy.PreviousRelease;
 import eu.bbmri_eric.quality.agent.dataquality.privacy.ReleaseKey;
 import eu.bbmri_eric.quality.agent.dataquality.privacy.ReleaseRequest;
-import java.time.LocalDateTime;
-import java.util.Optional;
 
 /**
  * One count release against the persistent noise ledger: reads the previous release, asks the
@@ -57,11 +55,10 @@ class LedgerReleaser {
     return releaser.release(request, previous, freshDrawDue(request.key(), previous));
   }
 
-  /** Data-independent refresh decision (#866): time and admin requests only, never counts. */
+  /** Data-independent refresh decision (#866): time and pending requests only, never counts. */
   private boolean freshDrawDue(ReleaseKey key, PreviousRelease previous) {
-    Optional<LocalDateTime> requested =
-        previous == null ? Optional.empty() : noiseLedger.findRefreshRequest(key);
-    return refreshPolicy.freshDrawDue(previous, requested);
+    boolean refreshRequested = previous != null && noiseLedger.hasRefreshRequest(key);
+    return refreshPolicy.freshDrawDue(previous, refreshRequested);
   }
 
   /** Records a fresh draw in the ledger and returns the release as published. */

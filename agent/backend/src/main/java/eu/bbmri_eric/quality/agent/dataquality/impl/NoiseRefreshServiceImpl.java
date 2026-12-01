@@ -21,9 +21,9 @@ import eu.bbmri_eric.quality.agent.settings.SettingsService;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -75,14 +75,14 @@ public class NoiseRefreshServiceImpl implements NoiseRefreshService {
 
     List<NoiseRefreshValueDTO> values = new ArrayList<>();
     ReleaseKeys releaseKeys = ReleaseKeys.of(activeChecks);
-    for (QualityCheckDTO check : activeChecks) {
-      NoiseRefreshValueDTO value = new NoiseRefreshValueDTO();
-      value.setCheckId(check.getId());
-      value.setName(check.getName());
-      value.setEpsilon(epsilonByCheckId.get(check.getId()));
-      value.setDrawDue(scheduledDrawDue(policy, releaseKeys.forCheck(check.getId())));
-      values.add(value);
-    }
+    groupChecksByReleaseKey(activeChecks, releaseKeys)
+        .forEach(
+            (key, checks) ->
+                values.add(
+                    plannedValue(
+                        checks,
+                        epsilonByCheckId.get(checks.getFirst().getId()),
+                        drawDue(policy, key))));
     values.add(entityTotalsValue(policy, parameters.epsilon()));
 
     NoiseRefreshPlanDTO plan = new NoiseRefreshPlanDTO();
@@ -122,13 +122,33 @@ public class NoiseRefreshServiceImpl implements NoiseRefreshService {
     return Stream.concat(selectedCheckIds.stream().map(releaseKeys::forCheck), totals).toList();
   }
 
+  /**
+   * Active checks grouped by the release key their results are published under, in first-occurrence
+   * order: checks sharing a query share one ledger draw and appear as one plan row.
+   */
+  private static Map<ReleaseKey, List<QualityCheckDTO>> groupChecksByReleaseKey(
+      List<QualityCheckDTO> activeChecks, ReleaseKeys releaseKeys) {
+    Map<ReleaseKey, List<QualityCheckDTO>> checksByKey = new LinkedHashMap<>();
+    activeChecks.forEach(
+        check ->
+            checksByKey
+                .computeIfAbsent(releaseKeys.forCheck(check.getId()), key -> new ArrayList<>())
+                .add(check));
+    return checksByKey;
+  }
+
+  /**
+   * One plan row for a release key: the first check of the group names and prices the shared draw
+   * (same as the report does), while all group ids ride along for the refresh selection.
+   */
   private NoiseRefreshValueDTO plannedValue(
-      Long checkId, String name, double epsilon, NoiseRefreshPolicy policy, ReleaseKey key) {
+      List<QualityCheckDTO> checks, double epsilon, boolean drawDue) {
     NoiseRefreshValueDTO value = new NoiseRefreshValueDTO();
-    value.setCheckId(checkId);
-    value.setName(name);
+    value.setCheckId(checks.getFirst().getId());
+    value.setCheckIds(checks.stream().map(QualityCheckDTO::getId).toList());
+    value.setName(checks.stream().map(QualityCheckDTO::getName).collect(Collectors.joining(", ")));
     value.setEpsilon(epsilon);
-    value.setDrawDue(scheduledDrawDue(policy, key));
+    value.setDrawDue(drawDue);
     return value;
   }
 
@@ -138,15 +158,17 @@ public class NoiseRefreshServiceImpl implements NoiseRefreshService {
     totals.setName(ENTITY_TOTALS_NAME);
     totals.setEpsilon(ENTITY_TOTALS_COUNT * PrivacyBudget.epsilonPerEntityTotal(totalEpsilon));
     totals.setDrawDue(
-        scheduledDrawDue(policy, ReleaseKey.PATIENT_TOTAL)
-            || scheduledDrawDue(policy, ReleaseKey.SAMPLE_TOTAL));
+        drawDue(policy, ReleaseKey.PATIENT_TOTAL) || drawDue(policy, ReleaseKey.SAMPLE_TOTAL));
     return totals;
   }
 
-  /** Whether the next report draws fresh noise for the key without any new refresh request. */
-  private boolean scheduledDrawDue(NoiseRefreshPolicy policy, ReleaseKey key) {
+  /**
+   * Whether the next report draws fresh noise for the key: scheduled, never released, or a refresh
+   * request is already pending for it.
+   */
+  private boolean drawDue(NoiseRefreshPolicy policy, ReleaseKey key) {
     PreviousRelease previous = noiseLedger.findLatestRelease(key).orElse(null);
-    return policy.freshDrawDue(previous, Optional.empty());
+    return policy.freshDrawDue(previous, noiseLedger.hasRefreshRequest(key));
   }
 
   private static Map<Long, Double> allocatedEpsilon(

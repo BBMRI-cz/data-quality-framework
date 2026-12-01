@@ -61,7 +61,7 @@
             <span
               v-if="value.drawDue"
               class="badge text-bg-light text-muted ms-2"
-              title="New check or scheduled refresh"
+              title="New check, scheduled refresh or refresh already requested"
             >
               always refreshed
             </span>
@@ -147,20 +147,24 @@
     { immediate: true }
   );
 
-  /** Rows the admin actively refreshed: ticked and not redrawn by the schedule anyway. */
-  const manualRows = () => values.value.filter((value) => !value.drawDue && value.ticked);
+  /** Check rows the admin actively refreshed: ticked and not redrawn by the schedule anyway. */
+  const manualCheckRows = () =>
+    values.value.filter((value) => value.checkId !== null && !value.drawDue && value.ticked);
+
+  const totalsTicked = () => values.value.some((value) => value.checkId === null && value.ticked);
 
   const handleConfirm = async () => {
-    const manual = manualRows();
-    if (manual.length === 0) {
+    const manual = manualCheckRows();
+    const includeTotals = totalsTicked();
+    if (manual.length === 0 && !includeTotals) {
       emit('confirm');
       return;
     }
     submitting.value = true;
     try {
       await noiseRefreshService.refresh({
-        checkIds: manual.filter((value) => value.checkId !== null).map((value) => value.checkId),
-        includeTotals: values.value.some((value) => value.checkId === null && value.ticked),
+        checkIds: manual.flatMap((value) => value.checkIds ?? [value.checkId]),
+        includeTotals,
       });
       emit('confirm');
     } catch (err) {

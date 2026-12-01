@@ -9,9 +9,10 @@ import lombok.Getter;
 import lombok.Setter;
 
 /**
- * The latest admin request for a fresh noise draw for one release key (#866). One row per key,
- * overwritten on repeated requests; the release decision only compares its timestamp with the
- * newest ledger draw, so a request carries no count information.
+ * A pending admin request for a fresh noise draw for one release key (#866). One row per key,
+ * overwritten on repeated requests; the mere presence of the row makes the next draw fresh and any
+ * fresh draw consumes it, so a request carries no count information and its timestamp serves for
+ * audit only.
  */
 @Entity
 @Table(name = "noise_refresh_request")

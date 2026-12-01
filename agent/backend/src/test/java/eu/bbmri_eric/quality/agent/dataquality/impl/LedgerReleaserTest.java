@@ -74,7 +74,7 @@ class LedgerReleaserTest {
   void release_previousOnEarlierDayWithoutRequest_reusesValueForAnyCount() {
     when(ledger.findLatestRelease(KEY))
         .thenReturn(Optional.of(new PreviousRelease(95.5, 0.5, NOW.minusDays(3))));
-    when(ledger.findRefreshRequest(KEY)).thenReturn(Optional.empty());
+    when(ledger.hasRefreshRequest(KEY)).thenReturn(false);
 
     CountReleaser.Release release = releaser.release(new ReleaseRequest(KEY, 200, 0.5, 1));
 
@@ -87,7 +87,7 @@ class LedgerReleaserTest {
   void release_previousBeyondRefreshPeriod_appendsFreshDrawWithoutRequest() {
     when(ledger.findLatestRelease(KEY))
         .thenReturn(Optional.of(new PreviousRelease(95.5, 0.5, NOW.minusDays(91))));
-    when(ledger.findRefreshRequest(KEY)).thenReturn(Optional.empty());
+    when(ledger.hasRefreshRequest(KEY)).thenReturn(false);
 
     CountReleaser.Release release = releaser.release(new ReleaseRequest(KEY, 100, 0.5, 1));
 
@@ -96,10 +96,10 @@ class LedgerReleaserTest {
   }
 
   @Test
-  void release_refreshRequestAfterPreviousDraw_appendsFreshDrawWithinPeriod() {
+  void release_pendingRefreshRequest_appendsFreshDrawWithinPeriod() {
     when(ledger.findLatestRelease(KEY))
         .thenReturn(Optional.of(new PreviousRelease(95.5, 0.5, NOW.minusDays(3))));
-    when(ledger.findRefreshRequest(KEY)).thenReturn(Optional.of(NOW.minusHours(1)));
+    when(ledger.hasRefreshRequest(KEY)).thenReturn(true);
 
     CountReleaser.Release release = releaser.release(new ReleaseRequest(KEY, 100, 0.5, 1));
 
