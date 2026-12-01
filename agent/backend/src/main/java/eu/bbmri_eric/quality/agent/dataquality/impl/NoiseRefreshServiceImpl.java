@@ -32,8 +32,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Cost plan and recording of manual noise refresh requests (#866). The plan lists every published
- * value with the epsilon a fresh draw costs under the same allocation the next report performs, and
- * flags the values the next report redraws anyway (never released or scheduled period elapsed).
+ * value of the active checks with the epsilon a fresh draw costs under the same allocation the next
+ * report performs, and flags the values the next report redraws anyway (never released or scheduled
+ * period elapsed).
  */
 @Service
 @Transactional
@@ -65,15 +66,16 @@ public class NoiseRefreshServiceImpl implements NoiseRefreshService {
   @Override
   @Transactional(readOnly = true)
   public NoiseRefreshPlanDTO getPlan() {
-    List<QualityCheckDTO> allChecks = qualityCheckService.findAll();
+    List<QualityCheckDTO> activeChecks =
+        qualityCheckService.findAll().stream().filter(QualityCheckDTO::isActive).toList();
     PrivacyParameters parameters = PrivacyParameters.from(settingsService.getSettings());
     NoiseRefreshPolicy policy =
         new NoiseRefreshPolicy(LocalDateTime.now(clock), parameters.refreshPeriodDays());
-    Map<Long, Double> epsilonByCheckId = allocatedEpsilon(allChecks, parameters.epsilon());
+    Map<Long, Double> epsilonByCheckId = allocatedEpsilon(activeChecks, parameters.epsilon());
 
     List<NoiseRefreshValueDTO> values = new ArrayList<>();
-    ReleaseKeys releaseKeys = ReleaseKeys.of(allChecks);
-    for (QualityCheckDTO check : allChecks) {
+    ReleaseKeys releaseKeys = ReleaseKeys.of(activeChecks);
+    for (QualityCheckDTO check : activeChecks) {
       NoiseRefreshValueDTO value = new NoiseRefreshValueDTO();
       value.setCheckId(check.getId());
       value.setName(check.getName());

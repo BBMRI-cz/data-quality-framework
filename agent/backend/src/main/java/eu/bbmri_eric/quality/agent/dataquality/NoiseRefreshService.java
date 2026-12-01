@@ -10,7 +10,10 @@ import eu.bbmri_eric.quality.agent.dataquality.dto.NoiseRefreshRequestDTO;
  */
 public interface NoiseRefreshService {
 
-  /** The cost of every published value in the next report and which of them redraw anyway. */
+  /**
+   * The cost of every published value of the active checks in the next report and which of them
+   * redraw anyway. Inactive checks are excluded, as report generation only runs active ones.
+   */
   NoiseRefreshPlanDTO getPlan();
 
   /** Records the refresh request for every selected release key. */

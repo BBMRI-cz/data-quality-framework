@@ -36,8 +36,8 @@ class NoiseRefreshController {
   @Operation(
       summary = "Get the noise refresh plan of the next report",
       description =
-          "Epsilon spent in the last 365 days and, for every published value, the epsilon a fresh "
-              + "draw costs and whether the next report redraws it anyway")
+          "Epsilon spent in the last 365 days and, for every published value of an active check, "
+              + "the epsilon a fresh draw costs and whether the next report redraws it anyway")
   public NoiseRefreshPlanDTO plan() {
     return noiseRefreshService.getPlan();
   }

@@ -86,6 +86,27 @@ class NoiseRefreshControllerTest {
 
   @Test
   @WithMockUser(username = "admin")
+  void plan_withInactiveCheck_excludesItAndLeavesActiveEpsilonUnchanged() throws Exception {
+    QualityCheck active = qualityCheckRepository.save(new QualityCheck("c1", "Check 1", "query1"));
+    QualityCheck inactive = new QualityCheck("c2", "Check 2", "query2");
+    inactive.setActive(false);
+    qualityCheckRepository.save(inactive);
+
+    // The inactive check gets no row and no share of the budget, so the active check keeps the
+    // same 8.0 as in plan_withOneNeverReleasedCheck_listsCheckAndTotalsAsDue.
+    mockMvc
+        .perform(get(ENDPOINT))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.values.length()").value(2))
+        .andExpect(jsonPath("$.values[0].checkId").value(active.getId()))
+        .andExpect(jsonPath("$.values[0].name").value("c1"))
+        .andExpect(jsonPath("$.values[0].epsilon").value(8.0))
+        .andExpect(jsonPath("$.values[1].checkId").doesNotExist())
+        .andExpect(jsonPath("$.values[1].name").value(TOTALS_NAME));
+  }
+
+  @Test
+  @WithMockUser(username = "admin")
   void plan_afterDraw_releasedCheckIsNotDueButNeverDrawnTotalsAre() throws Exception {
     QualityCheck check = qualityCheckRepository.save(new QualityCheck("c1", "Check 1", "query1"));
     givenDraw(ReleaseKey.forCheck("query1", check.getId()), 8.0);
