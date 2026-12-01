@@ -1,8 +1,9 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { isAuthenticated } from '@/api';
+import { BASE_PATH } from '@/utils/basePath.js';
 
 const router = createRouter({
-  history: createWebHistory(),
+  history: createWebHistory(`${BASE_PATH}/`),
   routes: [
     { path: '/login', component: () => import('@/views/LoginPage.vue') },
     { path: '/', redirect: '/dashboard' },

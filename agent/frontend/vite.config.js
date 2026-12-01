@@ -20,7 +20,7 @@ export default defineConfig({
       },
     },
   },
-  base: '/', // Ensures assets are served from the root in production
+  base: './', // Relative asset URLs, resolved against the <base href> injected at runtime
   build: {
     outDir: 'dist', // Default output directory, matches Dockerfile
     assetsDir: 'assets', // Default, ensures assets are organized

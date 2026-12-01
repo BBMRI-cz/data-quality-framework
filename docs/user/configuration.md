@@ -68,7 +68,20 @@ The following are standard environment variables recognized by the Data Quality 
 | `OTEL_METRICS_EXPORT_ENABLED`         | Enables OTLP metrics export (`true`/`false`).                                                       | `false`                                         |
 | `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | OTLP HTTP metrics endpoint URL.                                                                     | `https://grafana.bbmri-eric.eu/otel/v1/metrics` |
 | `OTEL_EXPORTER_OTLP_AUTHORIZATION`    | Optional Authorization header value (for example `Bearer <token>`) sent with OTLP metrics requests. | (Not set)                                       |
+| `APP_BASE_PATH`                       | URL path prefix when the agent is served behind a reverse proxy under a sub-path, e.g. `/data-quality-agent`. The proxy must strip the prefix before forwarding. | (Empty, served at `/`) |
 You can also define additional labels with `MANAGEMENT_METRICS_TAGS_<LABEL_NAME>`.
+
+### Running Behind a Reverse Proxy Under a Path {#base-path}
+
+To serve the agent at e.g. `https://example.org/data-quality-agent/`, set `APP_BASE_PATH=/data-quality-agent` and let the proxy strip that prefix before forwarding requests to the agent. No image rebuild is needed.
+
+Traefik example (labels on the agent service):
+
+```yaml
+- traefik.http.routers.dqa.rule=PathPrefix(`/data-quality-agent`)
+- traefik.http.middlewares.dqa-strip.stripprefix.prefixes=/data-quality-agent
+- traefik.http.routers.dqa.middlewares=dqa-strip
+```
 
 ### Connecting to a Central Server {#connecting-to-a-central-server}
 
