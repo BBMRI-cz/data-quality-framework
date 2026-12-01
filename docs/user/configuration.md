@@ -100,11 +100,13 @@ Additionally, as described above, you can override any internal application sett
 | `delta`          | Delta parameter (δ) - probability of privacy failure. Must be positive and at most `1e-5`.          | `1e-8`                      |
 | `minThreshold`   | Minimum threshold for low count suppression. Must be at least `10`.                                 | `50`                        |
 | `noiseMechanism` | Noise mechanism used for differential privacy. One of `LAPLACE` or `GAUSSIAN`.                    | `LAPLACE`                   |
-| `databaseType`   | Type of source database the agent connects to. One of `FHIR` or `SQL`.                            | `FHIR`                      |
+| `databaseType`   | Type of source database the agent connects to. One of `FHIR`, `SQL` or `OMICSBOX`.                 | `FHIR`                      |
 | `sqlUrl`         | SQL database JDBC URL (used when `databaseType` is `SQL`).                                        | (Empty)                     |
 | `sqlUsername`    | SQL database username.                                                                            | (Empty)                     |
 | `sqlPassword`    | SQL database password (Base64 encoded).                                                           | (Empty)                     |
 | `agentId`        | Agent identifier (read-only, auto-generated at initial setup).                                    | (Auto-generated)            |
+
+Changing `databaseType` activates all quality checks that can run on the new data source type (FHIR: CQL and built-in checks; SQL: SQL checks; OmicsBox: Python checks) and deactivates the others. Saving settings without changing the type keeps your check selection.
 
 ::: info Environment Variable Examples
 *   Override `fhirUrl`: `APP_SETTING_FHIR_URL=http://fhir.example.com`

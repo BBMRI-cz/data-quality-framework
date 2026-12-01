@@ -6,6 +6,8 @@ The Data Quality Agent connects to a data source and runs data quality checks ag
 - **SQL** — a relational database or a directory of CSV files queried with SQL.
 - **OMICSBOX** — an OmicsBox sandbox executing Python checks against mounted omics data ([early development — not ready for production](#omicsbox-python-checks)).
 
+Changing the data source type activates all quality checks that can run on the new source (FHIR: CQL and built-in checks; SQL: SQL checks; OmicsBox: Python checks) and deactivates the others. Saving settings without changing the type keeps your check selection.
+
 ## FHIR servers
 
 When `databaseType` is `FHIR`, the agent acts as a FHIR R4 REST client and runs CQL checks against the configured server:

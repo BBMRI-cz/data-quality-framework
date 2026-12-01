@@ -109,6 +109,15 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc-test</artifactId>
             <scope>test</scope>
+            <exclusions>
+                <!-- jsonassert pulls in a second org.json implementation (android-json) whose
+                     JSONException does not extend RuntimeException, which breaks verification of
+                     classes compiled against the declared org.json:json dependency. -->
+                <exclusion>
+                    <groupId>com.vaadin.external.google</groupId>
+                    <artifactId>android-json</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
