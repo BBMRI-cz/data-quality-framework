@@ -11,7 +11,6 @@ import eu.bbmri_eric.quality.agent.dataquality.domain.Result;
 import eu.bbmri_eric.quality.agent.dataquality.dto.NoiseDrawDTO;
 import eu.bbmri_eric.quality.agent.dataquality.privacy.ReleaseKey;
 import eu.bbmri_eric.quality.agent.dataquality.privacy.ReleasePolicy;
-import eu.bbmri_eric.quality.agent.dataquality.privacy.ResultHistoryRow;
 import eu.bbmri_eric.quality.agent.settings.NoiseMechanism;
 import eu.bbmri_eric.quality.agent.settings.SettingsService;
 import eu.bbmri_eric.quality.agent.settings.domain.Settings;
@@ -464,30 +463,6 @@ class ObfuscationStepTest {
     assertThat(current.getObfuscatedValue()).isEqualTo(0.0);
   }
 
-  @Test
-  void findResultHistory_withTiedTimestamps_ordersByIdDescending() {
-    java.time.LocalDateTime tied = java.time.LocalDateTime.now().minusDays(1);
-    Report older = generatedReportWithResult(1L, 111, 50.0, 0.5);
-    older.setGeneratedAt(tied);
-    reportRepository.save(older);
-    Report newer = generatedReportWithResult(1L, 112, 60.0, 0.5);
-    newer.setGeneratedAt(tied);
-    reportRepository.save(newer);
-
-    List<ResultHistoryRow> rows = reportRepository.findResultHistory(ReportStatus.GENERATED);
-
-    assertThat(rows.getFirst().rawValue()).isEqualTo(112);
-  }
-
-  private Report generatedReportWithResult(
-      Long checkId, int rawValue, double obfuscatedValue, double epsilon) {
-    Report previous = new Report();
-    previous.setStatus(ReportStatus.GENERATED);
-    previous.addResult(
-        new Result("c1", checkId, rawValue, obfuscatedValue, 80, 50, epsilon, null, null));
-    return reportRepository.save(previous);
-  }
-
   private QualityCheck persistCheck(String query) {
     return qualityCheckRepository.save(new QualityCheck("c1", "Check 1", query));
   }
@@ -755,6 +730,18 @@ class ObfuscationStepTest {
     Report report = step.execute(newReportWithTotals(40, 60));
 
     assertThat(report.getObfuscatedNumberOfEntities()).isEqualTo(0);
+    assertThat(report.getObfuscatedNumberOfSecondaryEntities()).isEqualTo(60);
+  }
+
+  @Test
+  void execute_totalPublishedAtThreshold_reusesPublishedValue() {
+    givenPreviousTotals(50, 60, 51.0, 60.0);
+    whenSettings(10.0, 51, NoiseMechanism.LAPLACE);
+
+    Report report = step.execute(newReportWithTotals(50, 60));
+
+    // The ledger stores exactly what was published, so the patient total sits on the threshold.
+    assertThat(report.getObfuscatedNumberOfEntities()).isEqualTo(51);
     assertThat(report.getObfuscatedNumberOfSecondaryEntities()).isEqualTo(60);
   }
 

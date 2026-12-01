@@ -9,8 +9,7 @@ import java.util.stream.Collectors;
 /**
  * Resolves {@link ReleaseKey}s from the set of currently configured checks: known checks hash their
  * query, results whose check has been removed fall back to the hashed local check id. Also answers
- * whether a check still exists, which lets the ledger seeder skip history that is no longer
- * releasable.
+ * whether a check still exists.
  */
 public final class ReleaseKeys {
 

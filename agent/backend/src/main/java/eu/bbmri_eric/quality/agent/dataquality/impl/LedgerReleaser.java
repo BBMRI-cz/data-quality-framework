@@ -23,12 +23,32 @@ class LedgerReleaser {
 
   /** Releases one count for a key: reuses the ledger's previous value or draws and records new. */
   CountReleaser.Release release(ReleaseRequest request) {
-    CountReleaser.Release release =
-        releaser.release(
-            request.count(),
-            noiseLedger.findLatestRelease(request.key()).orElse(null),
-            request.epsilon(),
-            request.sensitivity());
+    return record(request, compute(request));
+  }
+
+  /**
+   * Same as {@link #release}, but the value that is both published and recorded is {@code
+   * Math.round(value)} (as a double), so the ledger holds exactly what was published and every
+   * later reuse decision is taken on that published number.
+   */
+  CountReleaser.Release releaseRounded(ReleaseRequest request) {
+    CountReleaser.Release computed = compute(request);
+    return record(
+        request,
+        new CountReleaser.Release(
+            Math.round(computed.value()), computed.epsilon(), computed.reused()));
+  }
+
+  private CountReleaser.Release compute(ReleaseRequest request) {
+    return releaser.release(
+        request.count(),
+        noiseLedger.findLatestRelease(request.key()).orElse(null),
+        request.epsilon(),
+        request.sensitivity());
+  }
+
+  /** Records a fresh draw in the ledger and returns the release as published. */
+  private CountReleaser.Release record(ReleaseRequest request, CountReleaser.Release release) {
     if (!release.reused()) {
       noiseLedger.append(draw(request, release));
     }

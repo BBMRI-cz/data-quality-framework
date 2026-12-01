@@ -44,8 +44,8 @@ class EntityTotalObfuscator {
     if (total.rawCount() == null) {
       return null;
     }
-    CountReleaser.Release release = releaser.release(total.toRequest(epsilonPerTotal));
-    return (int) Math.round(release.value());
+    CountReleaser.Release release = releaser.releaseRounded(total.toRequest(epsilonPerTotal));
+    return (int) release.value();
   }
 
   private static EntityTotal patientTotal(Report report) {

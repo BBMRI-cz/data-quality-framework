@@ -17,7 +17,4 @@ public interface NoiseLedger {
 
   /** Appends one release record; the draw timestamp is stamped by the implementation. */
   void append(NoiseDrawDTO draw);
-
-  /** Whether nothing was ever recorded; used to seed the ledger only once. */
-  boolean isEmpty();
 }

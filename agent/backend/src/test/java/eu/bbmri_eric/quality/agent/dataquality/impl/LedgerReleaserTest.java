@@ -16,6 +16,7 @@ import eu.bbmri_eric.quality.agent.dataquality.privacy.ReleaseKey;
 import eu.bbmri_eric.quality.agent.settings.NoiseMechanism;
 import java.util.Optional;
 import java.util.SplittableRandom;
+import java.util.random.RandomGenerator;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -68,5 +69,26 @@ class LedgerReleaserTest {
 
     assertThat(release.reused()).isFalse();
     verify(ledger).append(any(NoiseDrawDTO.class));
+  }
+
+  @Test
+  void releaseRounded_freshDraw_appendsRoundedValue() {
+    RandomGenerator random = mock(RandomGenerator.class);
+    // Laplace with scale 1 (sensitivity 1, ε 1): u = nextDouble() - 0.5 → draw = 50 + 0.6.
+    when(random.nextDouble()).thenReturn(0.5 + (1 - Math.exp(-0.6)) / 2);
+    when(ledger.findLatestRelease(KEY)).thenReturn(Optional.empty());
+    LedgerReleaser roundedReleaser =
+        new LedgerReleaser(new CountReleaser(new LaplaceSampler(random), 10), ledger, 7L);
+
+    CountReleaser.Release release =
+        roundedReleaser.releaseRounded(new ReleaseRequest(KEY, 50, 1.0, 1));
+
+    assertThat(release.reused()).isFalse();
+    assertThat(release.value()).isEqualTo(51.0);
+    assertThat(release.epsilon()).isEqualTo(1.0);
+    ArgumentCaptor<NoiseDrawDTO> draw = ArgumentCaptor.forClass(NoiseDrawDTO.class);
+    verify(ledger).append(draw.capture());
+    assertThat(draw.getValue().getReleasedValue()).isEqualTo(51.0);
+    assertThat(draw.getValue().getRawValue()).isEqualTo(50);
   }
 }

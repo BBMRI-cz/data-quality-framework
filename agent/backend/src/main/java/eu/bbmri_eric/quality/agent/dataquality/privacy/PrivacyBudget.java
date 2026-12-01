@@ -29,8 +29,7 @@ public final class PrivacyBudget {
    * Minimum drift from the anchor that triggers a fresh draw for a count with the given
    * sensitivity. Scaling keeps one individual's contribution below the threshold (e.g. for the
    * sample total, one donation of up to 20 samples never becomes visible on its own). The same
-   * threshold drives both the history replay and the reuse decision via {@link
-   * PreviousRelease#reusableFor}.
+   * threshold drives the reuse decision via {@link PreviousRelease#reusableFor}.
    */
   public static int refreshThreshold(int sensitivity) {
     return NOISE_REFRESH_THRESHOLD * sensitivity;

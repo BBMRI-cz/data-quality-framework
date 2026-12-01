@@ -37,9 +37,4 @@ class NoiseLedgerImpl implements NoiseLedger {
     entry.setDrawnAt(LocalDateTime.now());
     noiseLedgerRepository.save(entry);
   }
-
-  @Override
-  public boolean isEmpty() {
-    return noiseLedgerRepository.count() == 0;
-  }
 }
