@@ -3,10 +3,12 @@ package eu.bbmri_eric.quality.agent.settings.impl;
 import eu.bbmri_eric.quality.agent.audit.AuditAction;
 import eu.bbmri_eric.quality.agent.audit.Audited;
 import eu.bbmri_eric.quality.agent.common.EventPublisher;
+import eu.bbmri_eric.quality.agent.settings.DatabaseType;
 import eu.bbmri_eric.quality.agent.settings.NoiseMechanism;
 import eu.bbmri_eric.quality.agent.settings.SettingsService;
 import eu.bbmri_eric.quality.agent.settings.domain.Settings;
 import eu.bbmri_eric.quality.agent.settings.dto.SettingsDTO;
+import eu.bbmri_eric.quality.agent.settings.event.DatabaseTypeChangedEvent;
 import eu.bbmri_eric.quality.agent.settings.event.SettingsUpdatedEvent;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -58,6 +60,7 @@ public class SettingsServiceImpl implements SettingsService {
       diff = "#target.getSettings()",
       sensitive = {"fhirPassword", "sqlPassword", "omicsboxApiToken"})
   public SettingsDTO updateSettings(SettingsDTO dto) {
+    DatabaseType previousDatabaseType = getSettings().getDatabaseType();
     updateSettingsFromDto(dto);
     SettingsDTO updated = getSettings();
     if (updated.getNoiseMechanism() == NoiseMechanism.GAUSSIAN
@@ -67,6 +70,7 @@ public class SettingsServiceImpl implements SettingsService {
           "Epsilon must be less than or equal to 1.0 when using Gaussian noise");
     }
     eventPublisher.publishEvent(new SettingsUpdatedEvent(updated));
+    publishDatabaseTypeChange(previousDatabaseType, updated.getDatabaseType());
     log.info(
         "Settings updated: databaseType={}, noiseMechanism={}, epsilon={}, delta={}, minThreshold={}",
         updated.getDatabaseType(),
@@ -75,6 +79,13 @@ public class SettingsServiceImpl implements SettingsService {
         updated.getDelta(),
         updated.getMinThreshold());
     return dto;
+  }
+
+  private void publishDatabaseTypeChange(
+      DatabaseType previousDatabaseType, DatabaseType newDatabaseType) {
+    if (newDatabaseType != null && !newDatabaseType.equals(previousDatabaseType)) {
+      eventPublisher.publishEvent(new DatabaseTypeChangedEvent(newDatabaseType));
+    }
   }
 
   private void updateSetting(String name, String value) {
