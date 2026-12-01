@@ -1,6 +1,6 @@
 package eu.bbmri_eric.quality.agent.dataquality;
 
-import eu.bbmri_eric.quality.agent.dataquality.dto.NoiseRefreshPreviewDTO;
+import eu.bbmri_eric.quality.agent.dataquality.dto.NoiseRefreshPlanDTO;
 import eu.bbmri_eric.quality.agent.dataquality.dto.NoiseRefreshRequestDTO;
 
 /**
@@ -10,9 +10,9 @@ import eu.bbmri_eric.quality.agent.dataquality.dto.NoiseRefreshRequestDTO;
  */
 public interface NoiseRefreshService {
 
-  /** The cost of the selected refresh, without recording anything. */
-  NoiseRefreshPreviewDTO previewRefresh(NoiseRefreshRequestDTO request);
+  /** The cost of every published value in the next report and which of them redraw anyway. */
+  NoiseRefreshPlanDTO getPlan();
 
-  /** Records the refresh request for every selected release key and returns its cost. */
-  NoiseRefreshPreviewDTO requestRefresh(NoiseRefreshRequestDTO request);
+  /** Records the refresh request for every selected release key. */
+  void requestRefresh(NoiseRefreshRequestDTO request);
 }

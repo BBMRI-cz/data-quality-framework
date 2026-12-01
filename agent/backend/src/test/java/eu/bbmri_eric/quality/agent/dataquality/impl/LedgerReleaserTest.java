@@ -58,7 +58,7 @@ class LedgerReleaserTest {
   }
 
   @Test
-  void release_previousDrawnToday_reusesValueAndAppendsNothing() {
+  void release_previousDrawnEarlierTodayWithoutRequest_reusesValueAndAppendsNothing() {
     when(ledger.findLatestRelease(KEY))
         .thenReturn(Optional.of(new PreviousRelease(95.5, 0.5, NOW.minusHours(3))));
 

@@ -1,6 +1,7 @@
 package eu.bbmri_eric.quality.agent.dataquality.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -33,6 +34,7 @@ import tools.jackson.databind.json.JsonMapper;
 class NoiseRefreshControllerTest {
 
   private static final String ENDPOINT = "/api/noise-refresh";
+  private static final String TOTALS_NAME = "Patient and sample totals";
 
   @Autowired private MockMvc mockMvc;
   @Autowired private JsonMapper objectMapper;
@@ -63,26 +65,43 @@ class NoiseRefreshControllerTest {
 
   @Test
   @WithMockUser(username = "admin")
-  void preview_withCheckAndTotals_returnsCostWithoutRecording() throws Exception {
+  void plan_withOneNeverReleasedCheck_listsCheckAndTotalsAsDue() throws Exception {
     QualityCheck check = qualityCheckRepository.save(new QualityCheck("c1", "Check 1", "query1"));
 
-    // Single check gets the whole 80% results budget (8.0); each total costs 1.0.
+    // Single check gets the whole 80% results budget (8.0); the totals entry costs 2 x 1.0.
     mockMvc
-        .perform(
-            post(ENDPOINT + "/preview")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(json(List.of(check.getId()), true)))
+        .perform(get(ENDPOINT))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.releaseCount").value(3))
-        .andExpect(jsonPath("$.epsilonCost").value(10.0))
-        .andExpect(jsonPath("$.epsilonSpentLast365Days").value(0.0));
-
-    assertThat(noiseRefreshRequestRepository.findAll()).isEmpty();
+        .andExpect(jsonPath("$.epsilonSpentLast365Days").value(0.0))
+        .andExpect(jsonPath("$.values.length()").value(2))
+        .andExpect(jsonPath("$.values[0].checkId").value(check.getId()))
+        .andExpect(jsonPath("$.values[0].name").value("c1"))
+        .andExpect(jsonPath("$.values[0].epsilon").value(8.0))
+        .andExpect(jsonPath("$.values[0].drawDue").value(true))
+        .andExpect(jsonPath("$.values[1].checkId").doesNotExist())
+        .andExpect(jsonPath("$.values[1].name").value(TOTALS_NAME))
+        .andExpect(jsonPath("$.values[1].epsilon").value(2.0))
+        .andExpect(jsonPath("$.values[1].drawDue").value(true));
   }
 
   @Test
   @WithMockUser(username = "admin")
-  void requestRefresh_recordsOneRequestPerSelectedKey() throws Exception {
+  void plan_afterDraw_releasedCheckIsNotDueButNeverDrawnTotalsAre() throws Exception {
+    QualityCheck check = qualityCheckRepository.save(new QualityCheck("c1", "Check 1", "query1"));
+    givenDraw(ReleaseKey.forCheck("query1", check.getId()), 8.0);
+
+    mockMvc
+        .perform(get(ENDPOINT))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.epsilonSpentLast365Days").value(8.0))
+        .andExpect(jsonPath("$.values[0].drawDue").value(false))
+        .andExpect(jsonPath("$.values[1].name").value(TOTALS_NAME))
+        .andExpect(jsonPath("$.values[1].drawDue").value(true));
+  }
+
+  @Test
+  @WithMockUser(username = "admin")
+  void requestRefresh_recordsOneRequestPerSelectedKey_andReturnsNoContent() throws Exception {
     QualityCheck check = qualityCheckRepository.save(new QualityCheck("c1", "Check 1", "query1"));
 
     mockMvc
@@ -90,9 +109,7 @@ class NoiseRefreshControllerTest {
             post(ENDPOINT)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json(List.of(check.getId()), true)))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.releaseCount").value(3))
-        .andExpect(jsonPath("$.epsilonCost").value(10.0));
+        .andExpect(status().isNoContent());
 
     assertThat(noiseRefreshRequestRepository.findAll())
         .extracting(NoiseRefreshRequest::getReleaseKey)
@@ -116,38 +133,15 @@ class NoiseRefreshControllerTest {
   }
 
   @Test
-  @WithMockUser(username = "admin")
-  void preview_withValueDrawnToday_excludesItFromTheCost() throws Exception {
-    QualityCheck check = qualityCheckRepository.save(new QualityCheck("c1", "Check 1", "query1"));
-    ReleaseKey key = ReleaseKey.forCheck("query1", check.getId());
-    givenDrawToday(key, 8.0);
-
-    mockMvc
-        .perform(
-            post(ENDPOINT + "/preview")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(json(List.of(check.getId()), false)))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.releaseCount").value(0))
-        .andExpect(jsonPath("$.epsilonCost").value(0.0))
-        .andExpect(jsonPath("$.epsilonSpentLast365Days").value(8.0));
-  }
-
-  @Test
   void endpoints_withoutAuthentication_return401() throws Exception {
-    mockMvc
-        .perform(
-            post(ENDPOINT + "/preview")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(json(List.of(), false)))
-        .andExpect(status().isUnauthorized());
+    mockMvc.perform(get(ENDPOINT)).andExpect(status().isUnauthorized());
     mockMvc
         .perform(
             post(ENDPOINT).contentType(MediaType.APPLICATION_JSON).content(json(List.of(), false)))
         .andExpect(status().isUnauthorized());
   }
 
-  private void givenDrawToday(ReleaseKey key, double epsilon) {
+  private void givenDraw(ReleaseKey key, double epsilon) {
     NoiseDrawDTO draw = new NoiseDrawDTO();
     draw.setReleaseKey(key.value());
     draw.setRawValue(100);

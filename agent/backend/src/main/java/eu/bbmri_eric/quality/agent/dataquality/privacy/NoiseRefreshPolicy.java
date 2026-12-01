@@ -7,10 +7,10 @@ import java.util.Optional;
 /**
  * Data-independent noise-refresh policy (#866): decides whether a release key gets a fresh draw
  * purely from time, admin refresh requests and the configured period — never from raw counts. A key
- * draws fresh noise when it was never released, or when its latest draw happened on an earlier
- * calendar day and is either at least {@code refreshPeriodDays} old or superseded by a manual
- * refresh request. Otherwise the published value is reused, whatever the current count is; the
- * calendar-day rule caps every value at one fresh draw per day.
+ * draws fresh noise when it was never released, or when its latest draw is at least {@code
+ * refreshPeriodDays} old or superseded by a manual refresh request. Otherwise the published value
+ * is reused, whatever the current count is; a request is consumed by the draw it triggers, so one
+ * request still produces exactly one fresh draw.
  */
 public record NoiseRefreshPolicy(LocalDateTime now, int refreshPeriodDays) {
 
@@ -30,9 +30,6 @@ public record NoiseRefreshPolicy(LocalDateTime now, int refreshPeriodDays) {
       PreviousRelease previous, Optional<LocalDateTime> refreshRequestedAt) {
     if (previous == null) {
       return true;
-    }
-    if (!previous.drawnAt().toLocalDate().isBefore(now.toLocalDate())) {
-      return false;
     }
     return !previous.drawnAt().plusDays(refreshPeriodDays).isAfter(now)
         || refreshRequestedAt

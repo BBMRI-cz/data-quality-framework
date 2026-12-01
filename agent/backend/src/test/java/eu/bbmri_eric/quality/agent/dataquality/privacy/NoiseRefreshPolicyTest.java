@@ -24,9 +24,9 @@ class NoiseRefreshPolicyTest {
   }
 
   @Test
-  void freshDrawDue_drawnEarlierTodayWithFreshRequest_isNotDue() {
+  void freshDrawDue_drawnEarlierTodayWithFreshRequest_isDue() {
     PreviousRelease drawnToday = new PreviousRelease(95.5, 0.5, NOW.minusHours(2));
-    assertThat(policy.freshDrawDue(drawnToday, Optional.of(NOW.minusMinutes(30)))).isFalse();
+    assertThat(policy.freshDrawDue(drawnToday, Optional.of(NOW.minusMinutes(30)))).isTrue();
   }
 
   @Test

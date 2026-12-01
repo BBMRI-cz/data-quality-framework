@@ -24,13 +24,6 @@
           :disabled="updating"
           @click="emitBulkUpdate(false)"
         />
-        <ActionButton
-          icon="bi bi-arrow-repeat"
-          text="Refresh published values"
-          variant="secondary"
-          :disabled="updating"
-          @click="emitNoiseRefresh"
-        />
         <button class="bulk-actions__clear" :disabled="updating" @click="clearSelection">
           Clear
         </button>
@@ -136,7 +129,7 @@
     },
   });
 
-  const emit = defineEmits(['page-change', 'bulk-update', 'refresh-noise']);
+  const emit = defineEmits(['page-change', 'bulk-update']);
 
   const router = useRouter();
 
@@ -180,10 +173,6 @@
 
   const emitBulkUpdate = (active) => {
     emit('bulk-update', { ids: [...selectedIds.value], active });
-  };
-
-  const emitNoiseRefresh = () => {
-    emit('refresh-noise', [...selectedIds.value]);
   };
 
   defineExpose({ clearSelection });

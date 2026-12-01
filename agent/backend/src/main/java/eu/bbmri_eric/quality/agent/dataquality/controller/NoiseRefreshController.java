@@ -1,15 +1,18 @@
 package eu.bbmri_eric.quality.agent.dataquality.controller;
 
 import eu.bbmri_eric.quality.agent.dataquality.NoiseRefreshService;
-import eu.bbmri_eric.quality.agent.dataquality.dto.NoiseRefreshPreviewDTO;
+import eu.bbmri_eric.quality.agent.dataquality.dto.NoiseRefreshPlanDTO;
 import eu.bbmri_eric.quality.agent.dataquality.dto.NoiseRefreshRequestDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -29,23 +32,22 @@ class NoiseRefreshController {
     this.noiseRefreshService = noiseRefreshService;
   }
 
-  @PostMapping("/preview")
+  @GetMapping
   @Operation(
-      summary = "Preview the cost of a manual noise refresh",
+      summary = "Get the noise refresh plan of the next report",
       description =
-          "Returns how many values would get a fresh draw and the epsilon they would spend, "
-              + "without recording the request")
-  public NoiseRefreshPreviewDTO preview(@RequestBody @Valid NoiseRefreshRequestDTO request) {
-    return noiseRefreshService.previewRefresh(request);
+          "Epsilon spent in the last 365 days and, for every published value, the epsilon a fresh "
+              + "draw costs and whether the next report redraws it anyway")
+  public NoiseRefreshPlanDTO plan() {
+    return noiseRefreshService.getPlan();
   }
 
   @PostMapping
+  @ResponseStatus(HttpStatus.NO_CONTENT)
   @Operation(
       summary = "Request a manual noise refresh",
-      description =
-          "Marks the selected published values for a fresh noise draw in the next report and "
-              + "returns the cost; at most one fresh draw per value per day")
-  public NoiseRefreshPreviewDTO refresh(@RequestBody @Valid NoiseRefreshRequestDTO request) {
-    return noiseRefreshService.requestRefresh(request);
+      description = "Marks the selected published values for a fresh noise draw in the next report")
+  public void refresh(@RequestBody @Valid NoiseRefreshRequestDTO request) {
+    noiseRefreshService.requestRefresh(request);
   }
 }

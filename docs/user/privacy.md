@@ -74,11 +74,10 @@ Two more safeguards work on top of the noise:
 - **Small counts are hidden.** A noisy count below the minimum threshold (default 50) is reported as 0.
 - **Unchanged numbers are not re-randomised.** Reports run every day. If each report drew new noise, someone could
   average many reports and cancel the noise out. So the agent resends its published noisy value unchanged until either
-  an administrator refreshes it — the **Refresh published values** action on the Quality checks page, which first
-  shows what the refresh costs — or the scheduled baseline is reached (the *scheduled noise refresh* setting
-  `noiseRefreshPeriodDays`, default 90 days). A new check gets its first draw immediately, and there is at most one
-  fresh draw per value per day. The agent records every fresh draw in its own noise ledger, and each draw spends part
-  of the privacy budget ε. The central server cannot trigger a refresh.
+  an administrator ticks the value for a fresh draw in the dialog that opens when you click **Generate Report**, or
+  the scheduled baseline is reached (the *scheduled noise refresh* setting `noiseRefreshPeriodDays`, default 90 days).
+  A new check gets its first draw immediately. The agent records every fresh draw in its own noise ledger, and each
+  draw spends part of the privacy budget ε. The central server cannot trigger a refresh.
 
 ### Example
 
@@ -110,8 +109,8 @@ biobank data needs some practical compromises to stay useful. These are the ones
   schedule); the value no longer moves when the underlying count moves, so a refreshed value reveals nothing about
   how much the data changed in between. **Residual risk:** the timing of a manual refresh is the admin's decision and
   is visible to the server. It reveals that the site changed something, not a patient's record, as long as refreshes
-  follow data fixes. Refresh published values after fixing data problems, rather than after single patients arrive
-  or leave.
+  follow data fixes. Refresh published values in the report dialog after fixing data problems, rather than after
+  single patients arrive or leave.
 - **Some counts can move by more than one per patient.** The protection assumes that one patient changes each count by
   at most one. That is not true for the duplicate-identifier and invalid-ICD-10 checks, where one patient with many
   records can move the count by 20 or more, or for the sample total, which assumes at most 20 samples per patient.

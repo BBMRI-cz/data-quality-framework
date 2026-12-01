@@ -211,16 +211,19 @@ class NoiseLedgerTest {
   }
 
   @Test
-  void sameDayRefreshRequest_doesNotDrawAgainToday() {
+  void sameDayRefreshRequest_drawsExactlyOnceThenReuses() {
     QualityCheck check = persistCheck("query1");
-    Report first = step.execute(reportWithResult(check.getId(), 100));
-    double released = first.getResults().getFirst().getObfuscatedValue();
+    step.execute(reportWithResult(check.getId(), 100)); // fresh draw today
 
     noiseLedger.requestRefresh(ReleaseKey.forCheck("query1", check.getId()));
 
     Report second = step.execute(reportWithResult(check.getId(), 120));
-    assertThat(second.getResults().getFirst().getObfuscatedValue()).isEqualTo(released);
-    assertThat(noiseLedgerRepository.findAll()).hasSize(1); // one draw per day at most
+    assertThat(noiseLedgerRepository.findAll()).hasSize(2); // the request still redraws today
+
+    Report third = step.execute(reportWithResult(check.getId(), 999));
+    assertThat(third.getResults().getFirst().getObfuscatedValue())
+        .isEqualTo(second.getResults().getFirst().getObfuscatedValue());
+    assertThat(noiseLedgerRepository.findAll()).hasSize(2); // request consumed, no further spend
   }
 
   @Test
