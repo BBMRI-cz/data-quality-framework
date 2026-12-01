@@ -67,6 +67,8 @@ After you fix the data behind your checks (for example a mapping or deduplicatio
 still show the old noisy draws. When you click **Generate Report**, a dialog shows the privacy budget consumed in
 the last 365 days, the additional budget this report will spend and the list of values. All values are ticked,
 i.e. refreshed; untick values you did not change to resend their last published value and save budget. New checks
-and values past the scheduled refresh period are always refreshed.
+and values past the scheduled refresh period are always refreshed. The dialog also shows which central servers
+receive the report; with no connected server the report stays on this agent, but fresh values still spend privacy
+budget.
 
 Refreshing spends ε, so refresh after data fixes or on the scheduled baseline — not casually.

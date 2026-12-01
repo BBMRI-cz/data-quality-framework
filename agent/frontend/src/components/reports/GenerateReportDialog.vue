@@ -3,6 +3,7 @@
     :show="show"
     title="Generate report"
     subtitle="Choose which published values get fresh noise"
+    size="lg"
     icon="bi bi-shield-lock"
     :loading="submitting"
     :save-disabled="loading || error !== null || values.length === 0"
@@ -24,6 +25,17 @@
     </div>
 
     <div v-else-if="plan">
+      <div v-if="servers" class="alert alert-info small py-2" role="alert">
+        <template v-if="activeServerNames.length > 0">
+          This report will be sent to {{ activeServerNames.join(', ') }}. Only the noisy values
+          below leave this agent.
+        </template>
+        <template v-else>
+          No central server is connected, so this report stays on this agent and nothing is
+          published. Fresh values are still drawn and count toward the privacy budget.
+        </template>
+      </div>
+
       <p class="budget-line">
         Privacy budget consumed (last 365 days):
         <strong>&epsilon; {{ formatEpsilon(plan.epsilonSpentLast365Days) }}</strong>
@@ -32,6 +44,21 @@
         Additional budget for this report:
         <strong>&epsilon; {{ formatEpsilon(additionalBudget) }}</strong>
       </p>
+
+      <p class="epsilon-note">
+        &epsilon; (epsilon) measures how much the published values can reveal about any single
+        patient: the higher it is, the less noise protects them. Each fresh value spends &epsilon;;
+        resending a published value spends nothing.
+      </p>
+      <a
+        class="docs-link"
+        :href="PRIVACY_BUDGET_HELP_URL"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        How the privacy budget works
+        <i class="bi bi-box-arrow-up-right"></i>
+      </a>
 
       <div class="values-header">
         <h6 class="mb-0">Values to refresh</h6>
@@ -83,6 +110,11 @@
   import BaseModal from '@/components/BaseModal.vue';
   import { noiseRefreshService } from '@/services/noiseRefreshService.js';
   import { notificationService } from '@/services/notificationService.js';
+  import { serverService } from '@/services/serverService.js';
+
+  /** User documentation page explaining the privacy budget and how to choose epsilon. */
+  const PRIVACY_BUDGET_HELP_URL =
+    'https://fdqf.bbmri-eric.eu/user/privacy-configuration#choosing-epsilon';
 
   const props = defineProps({
     show: {
@@ -97,8 +129,15 @@
   const loading = ref(false);
   const submitting = ref(false);
   const error = ref(null);
+  const servers = ref(null);
 
   const values = computed(() => plan.value?.values ?? []);
+
+  const activeServerNames = computed(() =>
+    (servers.value ?? [])
+      .filter((server) => server.status === 'ACTIVE')
+      .map((server) => server.name)
+  );
 
   const additionalBudget = computed(() =>
     values.value.reduce(
@@ -118,12 +157,21 @@
 
   const rowKey = (value) => value.checkId ?? 'totals';
 
+  const loadServers = async () => {
+    try {
+      servers.value = await serverService.getAll();
+    } catch (err) {
+      console.error('Failed to load the central servers:', err);
+    }
+  };
+
   const loadPlan = async () => {
     loading.value = true;
     error.value = null;
     plan.value = null;
+    servers.value = null;
     try {
-      const data = await noiseRefreshService.getPlan();
+      const [data] = await Promise.all([noiseRefreshService.getPlan(), loadServers()]);
       plan.value = {
         ...data,
         values: (data.values ?? []).map((value) => ({ ...value, ticked: true })),
@@ -191,6 +239,26 @@
     margin-bottom: var(--spacing-sm);
   }
 
+  .epsilon-note {
+    margin-bottom: var(--spacing-xs);
+    font-size: 0.875rem;
+    color: var(--color-gray-600);
+  }
+
+  .docs-link {
+    color: var(--color-primary);
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    font-size: 0.875rem;
+    margin-top: var(--spacing-xs);
+  }
+
+  .docs-link:hover {
+    text-decoration: underline;
+  }
+
   .values-header {
     display: flex;
     justify-content: space-between;
@@ -200,7 +268,7 @@
   }
 
   .values-list {
-    max-height: 320px;
+    max-height: 45vh;
     overflow-y: auto;
     border: 1px solid var(--color-gray-200);
     border-radius: var(--radius-md);

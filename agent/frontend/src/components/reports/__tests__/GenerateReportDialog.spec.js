@@ -16,9 +16,16 @@ vi.mock('@/services/noiseRefreshService.js', () => ({
   },
 }));
 
+vi.mock('@/services/serverService.js', () => ({
+  serverService: {
+    getAll: vi.fn(),
+  },
+}));
+
 import GenerateReportDialog from '@/components/reports/GenerateReportDialog.vue';
 import { notificationService } from '@/services/notificationService.js';
 import { noiseRefreshService } from '@/services/noiseRefreshService.js';
+import { serverService } from '@/services/serverService.js';
 
 const PLAN = {
   epsilonSpentLast365Days: 3.5,
@@ -64,6 +71,7 @@ describe('GenerateReportDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     noiseRefreshService.getPlan.mockResolvedValue(planCopy());
+    serverService.getAll.mockResolvedValue([]);
   });
 
   afterEach(() => {
@@ -227,5 +235,75 @@ describe('GenerateReportDialog', () => {
     await flushPromises();
     expect(checkboxFor('Check A').checked).toBe(true);
     expect(budgetText()).toContain('2.300');
+  });
+
+  it('names the active central servers that receive the report', async () => {
+    serverService.getAll.mockResolvedValue([
+      { name: 'Central One', status: 'ACTIVE' },
+      { name: 'Old Hub', status: 'PENDING' },
+      { name: 'Central Two', status: 'ACTIVE' },
+    ]);
+    mountDialog();
+    await flushPromises();
+
+    const text = document.body.textContent;
+    expect(text).toContain('This report will be sent to Central One, Central Two.');
+    expect(text).toContain('Only the noisy values below leave this agent.');
+    expect(text).not.toContain('Old Hub');
+    expect(text).not.toContain('stays on this agent');
+  });
+
+  it('says the report stays on the agent when no central server is active', async () => {
+    const wrapper = mountDialog();
+    await flushPromises();
+    expect(document.body.textContent).toContain('stays on this agent');
+
+    wrapper.unmount();
+    document.body.innerHTML = '';
+    serverService.getAll.mockResolvedValue([{ name: 'Old Hub', status: 'PENDING' }]);
+    mountDialog();
+    await flushPromises();
+
+    const text = document.body.textContent;
+    expect(text).toContain('No central server is connected');
+    expect(text).toContain('stays on this agent');
+    expect(text).toContain('count toward the privacy budget');
+    expect(text).not.toContain('Old Hub');
+  });
+
+  it('keeps the plan visible and shows no server notice when the server request fails', async () => {
+    serverService.getAll.mockRejectedValue(new Error('offline'));
+    mountDialog();
+    await flushPromises();
+
+    const text = document.body.textContent;
+    expect(text).toContain('Check A');
+    expect(text).toContain('Additional budget for this report');
+    expect(text).not.toContain('This report will be sent to');
+    expect(text).not.toContain('stays on this agent');
+  });
+
+  it('links to the privacy budget documentation', async () => {
+    mountDialog();
+    await flushPromises();
+
+    const link = Array.from(document.body.querySelectorAll('a')).find((element) =>
+      element.textContent.includes('How the privacy budget works')
+    );
+    expect(link).toBeTruthy();
+    expect(link.getAttribute('href')).toBe(
+      'https://fdqf.bbmri-eric.eu/user/privacy-configuration#choosing-epsilon'
+    );
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toContain('noopener');
+  });
+
+  it('explains epsilon under the budget lines', async () => {
+    mountDialog();
+    await flushPromises();
+
+    expect(document.body.textContent).toContain(
+      'measures how much the published values can reveal about any single patient'
+    );
   });
 });
