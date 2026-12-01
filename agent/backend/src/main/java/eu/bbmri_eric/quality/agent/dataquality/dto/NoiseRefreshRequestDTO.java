@@ -5,7 +5,7 @@ import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
 
-/** Selection for a manual noise refresh: which published values should get a fresh draw (#866). */
+/** Selection for a manual noise refresh: which published values should get a fresh draw. */
 @Setter
 @Getter
 @Schema(description = "Manual noise refresh selection")

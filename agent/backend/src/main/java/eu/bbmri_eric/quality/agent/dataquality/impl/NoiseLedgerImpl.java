@@ -64,7 +64,7 @@ class NoiseLedgerImpl implements NoiseLedger {
     noiseRefreshRequestRepository.save(request);
   }
 
-  /** A fresh draw satisfies the pending request of its key, whatever the stored timestamps say. */
+  /** A fresh draw consumes the pending refresh request of its key. */
   private void consumeRefreshRequest(String releaseKey) {
     if (noiseRefreshRequestRepository.existsById(releaseKey)) {
       noiseRefreshRequestRepository.deleteById(releaseKey);

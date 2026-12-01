@@ -8,7 +8,7 @@ import java.util.Objects;
  * caller's refresh policy says no fresh draw is due, and draws fresh noise otherwise. It holds only
  * what each release needs — one explicit sampler and the suppression threshold — so it can never
  * carry a contradictory (e.g. Gaussian-configured but Laplace-sampling) state. The decision itself
- * lives in {@link NoiseRefreshPolicy}, which never looks at raw counts (#866).
+ * lives in {@link NoiseRefreshPolicy}, which never looks at raw counts.
  */
 public final class CountReleaser {
 
@@ -25,11 +25,10 @@ public final class CountReleaser {
 
   /**
    * Releases a count: when no fresh draw is due and a previous release exists, republishes the
-   * previous value with the current suppression applied — without consuming any randomness,
-   * whatever the current raw count is. Otherwise draws fresh noise with the per-release epsilon and
-   * the sampler selected at construction. Reused results carry the epsilon of the previous release
-   * (falling back to this release's epsilon when the ledger recorded none); fresh draws carry the
-   * epsilon of this draw.
+   * previous value with the current suppression applied. Otherwise draws fresh noise with the
+   * per-release epsilon and the sampler selected at construction. Reused results carry the epsilon
+   * of the previous release (falling back to this release's epsilon when the ledger recorded none);
+   * fresh draws carry the epsilon of this draw.
    */
   public Release release(ReleaseRequest request, PreviousRelease previous, boolean freshDrawDue) {
     if (previous != null && !freshDrawDue) {

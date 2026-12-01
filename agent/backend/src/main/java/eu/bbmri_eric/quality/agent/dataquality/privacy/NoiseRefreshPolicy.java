@@ -4,13 +4,11 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 
 /**
- * Data-independent noise-refresh policy (#866): decides whether a release key gets a fresh draw
- * purely from time, pending admin refresh requests and the configured period — never from raw
- * counts. A key draws fresh noise when it was never released, or when its latest draw is at least
- * {@code refreshPeriodDays} old or a refresh request for it is still pending. Otherwise the
- * published value is reused, whatever the current count is. A pending request is simply a stored
- * row (any fresh draw consumes it), so no request-vs-draw timestamp comparison is needed and one
- * request still produces exactly one fresh draw.
+ * Data-independent noise-refresh policy: decides whether a release key gets a fresh draw purely
+ * from time, pending admin refresh requests and the configured period — never from raw counts. A
+ * key draws fresh noise when it was never released, or when its latest draw is at least {@code
+ * refreshPeriodDays} old or a refresh request for it is still pending. Otherwise the published
+ * value is reused.
  */
 public record NoiseRefreshPolicy(LocalDateTime now, int refreshPeriodDays) {
 

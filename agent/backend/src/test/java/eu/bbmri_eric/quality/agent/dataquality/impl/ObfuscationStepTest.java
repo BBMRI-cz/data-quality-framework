@@ -421,7 +421,7 @@ class ObfuscationStepTest {
 
     step.execute(report);
 
-    // Published values are data-independent (#866): only a refresh makes them draw again.
+    // Published values are data-independent: only a refresh makes them draw again.
     assertThat(current.getObfuscatedValue()).isEqualTo(95.5);
     assertThat(current.getEpsilon()).isEqualTo(0.5);
   }
@@ -689,7 +689,7 @@ class ObfuscationStepTest {
   void execute_withChangedTotals_reusesPreviousNoisyTotals() {
     givenPreviousTotals(4321, 9876, 4330, 9880);
     whenSettings(10.0, 50, NoiseMechanism.LAPLACE);
-    // Data changes never refresh noise (#866): both totals keep their published values.
+    // Data changes never refresh noise: both totals keep their published values.
     Report report = step.execute(newReportWithTotals(4380, 10_100));
 
     assertThat(report.getObfuscatedNumberOfEntities()).isEqualTo(4330);
@@ -711,7 +711,7 @@ class ObfuscationStepTest {
   void execute_withChangedSampleTotal_reusesPreviousTotal() {
     givenPreviousTotals(4321, 9876, 4330, 9880);
     whenSettings(10.0, 50, NoiseMechanism.LAPLACE);
-    // 60 additional samples change nothing: totals only redraw on refresh (#866).
+    // 60 additional samples change nothing: totals only redraw on refresh.
     Report report = step.execute(newReportWithTotals(4321, 9936));
 
     assertThat(report.getObfuscatedNumberOfEntities()).isEqualTo(4330);

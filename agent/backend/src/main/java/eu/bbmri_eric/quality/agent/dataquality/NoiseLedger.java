@@ -9,8 +9,7 @@ import java.util.Optional;
  * Append-only record of every noisy value the agent has published, keyed by {@link ReleaseKey}. It
  * is the single source of truth for noise reuse: report deletion and check re-creation cannot
  * discard published noise state. It also stores the admin refresh requests that make a key draw
- * fresh noise again (#866); a request is a pending row until the fresh draw it triggers consumes
- * it.
+ * fresh noise again.
  */
 public interface NoiseLedger {
 
@@ -18,19 +17,14 @@ public interface NoiseLedger {
   Optional<PreviousRelease> findLatestRelease(ReleaseKey key);
 
   /**
-   * Appends one release record; the draw timestamp is stamped by the implementation. Appending a
-   * fresh draw consumes (deletes) any pending refresh request of the same key in the same
-   * transaction.
+   * Appends one release record; the draw timestamp is stamped by the implementation. Appending
+   * consumes any pending refresh request of the same key.
    */
   void append(NoiseDrawDTO draw);
 
   /** Whether a refresh request is pending for this key, i.e. an admin asked for a fresh draw. */
   boolean hasRefreshRequest(ReleaseKey key);
 
-  /**
-   * Records (or renews) a pending admin refresh request for a key; the request timestamp is stamped
-   * by the implementation for audit only. Never touches the ledger itself, so a request alone
-   * spends no epsilon.
-   */
+  /** Records (or renews) a pending admin refresh request for a key. */
   void requestRefresh(ReleaseKey key);
 }

@@ -31,10 +31,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Cost plan and recording of manual noise refresh requests (#866). The plan lists every published
- * value of the active checks with the epsilon a fresh draw costs under the same allocation the next
- * report performs, and flags the values the next report redraws anyway (never released or scheduled
- * period elapsed).
+ * Cost plan and recording of manual noise refresh requests. The plan lists every published value of
+ * the active checks with the epsilon a fresh draw costs and flags the values the next report
+ * redraws anyway.
  */
 @Service
 @Transactional
@@ -122,10 +121,7 @@ public class NoiseRefreshServiceImpl implements NoiseRefreshService {
     return Stream.concat(selectedCheckIds.stream().map(releaseKeys::forCheck), totals).toList();
   }
 
-  /**
-   * Active checks grouped by the release key their results are published under, in first-occurrence
-   * order: checks sharing a query share one ledger draw and appear as one plan row.
-   */
+  /** Active checks grouped by the release key their results are published under. */
   private static Map<ReleaseKey, List<QualityCheckDTO>> groupChecksByReleaseKey(
       List<QualityCheckDTO> activeChecks, ReleaseKeys releaseKeys) {
     Map<ReleaseKey, List<QualityCheckDTO>> checksByKey = new LinkedHashMap<>();
@@ -137,10 +133,7 @@ public class NoiseRefreshServiceImpl implements NoiseRefreshService {
     return checksByKey;
   }
 
-  /**
-   * One plan row for a release key: the first check of the group names and prices the shared draw
-   * (same as the report does), while all group ids ride along for the refresh selection.
-   */
+  /** One plan row for a release key, named and priced by its first check, listing all group ids. */
   private NoiseRefreshValueDTO plannedValue(
       List<QualityCheckDTO> checks, double epsilon, boolean drawDue) {
     NoiseRefreshValueDTO value = new NoiseRefreshValueDTO();

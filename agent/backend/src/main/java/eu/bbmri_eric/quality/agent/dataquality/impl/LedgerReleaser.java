@@ -55,7 +55,7 @@ class LedgerReleaser {
     return releaser.release(request, previous, freshDrawDue(request.key(), previous));
   }
 
-  /** Data-independent refresh decision (#866): time and pending requests only, never counts. */
+  /** Data-independent refresh decision: time and pending requests only, never counts. */
   private boolean freshDrawDue(ReleaseKey key, PreviousRelease previous) {
     boolean refreshRequested = previous != null && noiseLedger.hasRefreshRequest(key);
     return refreshPolicy.freshDrawDue(previous, refreshRequested);

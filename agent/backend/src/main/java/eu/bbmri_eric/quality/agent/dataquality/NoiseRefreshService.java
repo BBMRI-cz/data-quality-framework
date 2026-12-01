@@ -3,16 +3,12 @@ package eu.bbmri_eric.quality.agent.dataquality;
 import eu.bbmri_eric.quality.agent.dataquality.dto.NoiseRefreshPlanDTO;
 import eu.bbmri_eric.quality.agent.dataquality.dto.NoiseRefreshRequestDTO;
 
-/**
- * Admin-triggered fresh noise draws (#866). Requests are deliberately agent-local: the central
- * server has no way to trigger them, because remote-forced refreshes would let it drain the agent's
- * privacy budget.
- */
+/** Planning and recording of admin-requested fresh noise draws. */
 public interface NoiseRefreshService {
 
   /**
    * The cost of every published value of the active checks in the next report and which of them
-   * redraw anyway. Inactive checks are excluded, as report generation only runs active ones.
+   * redraw anyway.
    */
   NoiseRefreshPlanDTO getPlan();
 

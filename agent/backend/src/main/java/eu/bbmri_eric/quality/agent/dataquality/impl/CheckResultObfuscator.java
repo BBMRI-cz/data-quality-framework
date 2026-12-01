@@ -27,9 +27,8 @@ import org.springframework.stereotype.Component;
 /**
  * Obfuscates the check results of one report: each raw count is released through the noise ledger
  * under the release key of its check, so repeated reports reuse the published value until the
- * data-independent refresh policy (#866) falls due — a period elapse or an admin refresh request.
- * Fresh draws use the configured mechanism and the per-result epsilon share of the check-results
- * budget.
+ * data-independent refresh policy falls due — a period elapse or an admin refresh request. Fresh
+ * draws use the configured mechanism and the per-result epsilon share of the check-results budget.
  */
 @Slf4j
 @Component

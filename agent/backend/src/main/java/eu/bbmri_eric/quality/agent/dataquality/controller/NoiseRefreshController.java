@@ -15,11 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Agent-local admin API for manual noise refreshes (#866). Deliberately not exposed to the central
- * server: a server-triggered refresh would let the remote side force the agent to spend epsilon on
- * demand, so these endpoints exist only behind the local admin authentication.
- */
+/** Admin API for manual noise refreshes. */
 @RestController
 @RequestMapping("/api/noise-refresh")
 @Tag(name = "Noise refresh", description = "Manual refresh of published noisy values")

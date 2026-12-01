@@ -5,7 +5,7 @@ import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
 
-/** Noise refresh plan shown in the generate-report dialog (#866). */
+/** Noise refresh plan shown in the generate-report dialog. */
 @Setter
 @Getter
 @Schema(description = "Noise refresh plan of the next report")

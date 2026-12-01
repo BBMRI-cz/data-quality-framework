@@ -7,8 +7,6 @@ import lombok.Setter;
 
 /**
  * One published value in the noise refresh plan: what a fresh draw costs and whether one is due.
- * Checks sharing a query share one ledger draw and are represented by a single row listing all of
- * them.
  */
 @Setter
 @Getter
