@@ -74,7 +74,9 @@ Two more safeguards work on top of the noise:
 - **Small counts are hidden.** A noisy count below the minimum threshold (default 50) is reported as 0.
 - **Unchanged numbers are not re-randomised.** Reports run every day. If each report drew new noise, someone could
   average many reports and cancel the noise out. So the agent resends its previous noisy value until the real count
-  has moved by at least 5 patients (100 for the sample total), and only then draws new noise.
+  has moved by at least 5 patients (100 for the sample total), and only then draws new noise. The agent keeps every
+  noisy value it has published in its own database, keyed by the check's query, so deleting reports or reinstalling
+  checks does not produce new noise for the same query.
 
 ### Example
 

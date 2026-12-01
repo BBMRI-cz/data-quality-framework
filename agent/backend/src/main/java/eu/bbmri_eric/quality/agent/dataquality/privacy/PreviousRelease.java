@@ -1,10 +1,9 @@
 package eu.bbmri_eric.quality.agent.dataquality.privacy;
 
 /**
- * The reconstructed noise state of a count: the value published most recently, the anchor that
- * value was drawn for, and the epsilon used for it. Reconstructed by {@link
- * NoiseHistory#replay(java.util.List, int)} from the publication history — nothing is stored
- * separately.
+ * The noise state of a count as read from the append-only noise ledger: the value published most
+ * recently, the anchor that value was drawn for, and the epsilon used for it. It is the newest
+ * ledger entry for the release key.
  */
 public record PreviousRelease(double published, int anchor, Double epsilon) {
 

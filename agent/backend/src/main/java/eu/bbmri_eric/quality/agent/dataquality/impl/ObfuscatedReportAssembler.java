@@ -5,21 +5,16 @@ import eu.bbmri_eric.quality.agent.dataquality.domain.Report;
 import eu.bbmri_eric.quality.agent.dataquality.domain.Result;
 import eu.bbmri_eric.quality.agent.dataquality.dto.ObfuscatedReportDTO;
 import eu.bbmri_eric.quality.agent.dataquality.dto.PrivacyMetadataDTO;
-import eu.bbmri_eric.quality.agent.dataquality.dto.QualityCheckDTO;
 import eu.bbmri_eric.quality.agent.dataquality.dto.QualityCheckResultDTO;
 import eu.bbmri_eric.quality.agent.dataquality.privacy.PrivacyBudget;
 import eu.bbmri_eric.quality.agent.dataquality.privacy.PrivacyParameters;
+import eu.bbmri_eric.quality.agent.dataquality.privacy.ReleaseKeys;
+import eu.bbmri_eric.quality.agent.dataquality.privacy.ReleasePolicy;
 import eu.bbmri_eric.quality.agent.settings.SettingsService;
 import eu.bbmri_eric.quality.agent.settings.dto.SettingsDTO;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HashMap;
-import java.util.HexFormat;
 import java.util.List;
-import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.stereotype.Component;
@@ -51,22 +46,14 @@ class ObfuscatedReportAssembler {
   }
 
   ObfuscatedReportDTO assemble(Report report) {
-    List<QualityCheckDTO> qualityChecks = qualityCheckService.findAll();
-    Map<Long, String> queriesByCheckId = new HashMap<>();
-    for (QualityCheckDTO qualityCheck : qualityChecks) {
-      queriesByCheckId.put(qualityCheck.getId(), qualityCheck.getQuery());
-    }
-    MessageDigest sha256 = newSha256Digest();
+    ReleaseKeys releaseKeys = ReleaseKeys.of(qualityCheckService.findAll());
     List<QualityCheckResultDTO> results =
         (report.getResults() == null ? List.<Result>of() : report.getResults())
             .stream()
                 .map(
                     result ->
                         toObfuscatedResult(
-                            result,
-                            report.getObfuscatedNumberOfEntities(),
-                            queriesByCheckId,
-                            sha256))
+                            result, report.getObfuscatedNumberOfEntities(), releaseKeys))
                 .toList();
     log.debug("Prepared obfuscated report {} with {} results", report.getId(), results.size());
     ObfuscatedReportDTO dto =
@@ -98,18 +85,15 @@ class ObfuscatedReportAssembler {
     privacy.setMinThreshold(settings.getMinThreshold());
     privacy.setCheckResultsEpsilon(PrivacyBudget.epsilonForCheckResults(parameters.epsilon()));
     privacy.setEntityTotalEpsilon(PrivacyBudget.epsilonPerEntityTotal(parameters.epsilon()));
-    privacy.setEntityTotalMechanism(ObfuscationStep.ENTITY_TOTAL_MECHANISM);
-    privacy.setResultSensitivity(ObfuscationStep.RESULT_SENSITIVITY);
-    privacy.setPatientTotalSensitivity(ObfuscationStep.PATIENT_SENSITIVITY);
-    privacy.setSampleTotalSensitivity(ObfuscationStep.SECONDARY_ENTITY_SENSITIVITY);
+    privacy.setEntityTotalMechanism(ReleasePolicy.ENTITY_TOTAL_MECHANISM);
+    privacy.setResultSensitivity(ReleasePolicy.CHECK_RESULT_SENSITIVITY);
+    privacy.setPatientTotalSensitivity(ReleasePolicy.PATIENT_TOTAL_SENSITIVITY);
+    privacy.setSampleTotalSensitivity(ReleasePolicy.SAMPLE_TOTAL_SENSITIVITY);
     return privacy;
   }
 
   private static QualityCheckResultDTO toObfuscatedResult(
-      Result result,
-      Integer obfuscatedPatientCount,
-      Map<Long, String> queriesByCheckId,
-      MessageDigest sha256) {
+      Result result, Integer obfuscatedPatientCount, ReleaseKeys releaseKeys) {
     Double ratio = ratio(result, obfuscatedPatientCount);
     Double boundedRatio = null;
     if (ratio != null) {
@@ -117,7 +101,7 @@ class ObfuscatedReportAssembler {
       boundedRatio = Math.clamp(rounded, 0.0, 1.0);
     }
     return new QualityCheckResultDTO(
-        checkIdWithStratum(result, queriesByCheckId, sha256), result.getCheckName(), boundedRatio);
+        checkIdWithStratum(result, releaseKeys), result.getCheckName(), boundedRatio);
   }
 
   private static Double ratio(Result result, Integer numberOfEntities) {
@@ -130,28 +114,10 @@ class ObfuscatedReportAssembler {
     return result.getObfuscatedValue() / numberOfEntities;
   }
 
-  private static String checkIdWithStratum(
-      Result result, Map<Long, String> queriesByCheckId, MessageDigest sha256) {
-    String query = queriesByCheckId.get(result.getCheckId());
-    if (query == null) {
-      query = result.getCheckId().toString();
-    }
-    String checkId = hexHash(sha256, query);
+  private static String checkIdWithStratum(Result result, ReleaseKeys releaseKeys) {
+    String checkId = releaseKeys.forCheck(result.getCheckId()).value();
     return result.getStratum() != null
         ? "%s (%s)".formatted(checkId, result.getStratum())
         : checkId;
-  }
-
-  private static MessageDigest newSha256Digest() {
-    try {
-      return MessageDigest.getInstance("SHA-256");
-    } catch (NoSuchAlgorithmException e) {
-      // SHA-256 is guaranteed by the JCA on every JVM; a library bug would stop startup anyway.
-      throw new IllegalStateException("SHA-256 algorithm not available", e);
-    }
-  }
-
-  private static String hexHash(MessageDigest digest, String text) {
-    return HexFormat.of().formatHex(digest.digest(text.getBytes(StandardCharsets.UTF_8)));
   }
 }
