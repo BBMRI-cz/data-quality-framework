@@ -34,15 +34,26 @@ published version. For the selected version you can see:
 
 ## Downloading a Version
 
-Click **Download v\<n\>** on the manifest detail page to install the selected version:
+Click **Download v\<n\>** on the manifest detail page. Before anything is installed, the agent shows you what will
+change:
 
 1. The agent verifies the version's signature against the public key you configured.
-2. The manifest and its quality checks are stored locally.
-3. The installed checks appear in **Quality Checks** and are picked up by your report runs like any locally created
-  check.
+2. A review window lists every check that would be **added**, **changed** or **removed** compared with what is
+   installed from this manifest now, with the full queries. For a changed check you see the installed query and
+   the new one side by side.
+3. Checks whose query deserves a closer look are marked with a warning, for example a query that compares a patient
+   identifier with a fixed value. Warnings do not block the install; you decide.
+4. Click **Install v\<n\>** to install exactly the checks you reviewed. Nothing is installed or run before that.
+
+The installed checks appear in **Quality Checks** and are picked up by your report runs like any locally created
+check. Every install is recorded in the **Audit Log** with your user name and the version.
 
 Downloading again — the same version or a newer one — **replaces the previous installation** of that manifest
-instead of adding duplicates. You always end up with exactly the checks of the version you downloaded last.
+instead of adding duplicates. If the selected version is already installed and nothing changed, the agent tells you
+so and installs nothing.
+
+The server publishes manifests, but it cannot install anything on your agent: only what you approve here runs on
+your data.
 
 ### When a Download Is Refused
 
@@ -54,6 +65,8 @@ The agent refuses to install a version (and stores nothing) when:
 - **A check type is not supported by the agent** — the manifest contains a check the agent cannot execute (for
   example, a legacy check). The error message names the affected checks; ask your server operator to publish a
   version without them.
+- **The version changed after you reviewed it** — the server now returns different checks for this version than
+  the ones you saw. Click **Download v\<n\>** again and review the new changes.
 
 ## Trusted Central Servers
 

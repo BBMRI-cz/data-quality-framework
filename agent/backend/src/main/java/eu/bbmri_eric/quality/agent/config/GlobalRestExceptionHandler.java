@@ -3,6 +3,7 @@ package eu.bbmri_eric.quality.agent.config;
 import eu.bbmri_eric.quality.agent.common.exception.EntityAlreadyExistsException;
 import eu.bbmri_eric.quality.agent.dataquality.exception.QualityCheckImportValidationException;
 import eu.bbmri_eric.quality.agent.dataquality.exception.ReportGenerationInProgressException;
+import eu.bbmri_eric.quality.agent.server.ManifestChangedException;
 import eu.bbmri_eric.quality.agent.server.ServerCommunicationException;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -111,6 +112,22 @@ class GlobalRestExceptionHandler {
     ProblemDetail problemDetail =
         ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     problemDetail.setTitle("Entity Already Exists");
+    return problemDetail;
+  }
+
+  @ExceptionHandler(ManifestChangedException.class)
+  @ApiResponse(
+      responseCode = "409",
+      description = "Manifest Changed Since Review",
+      content =
+          @Content(
+              mediaType = "application/problem+json",
+              schema = @Schema(implementation = ProblemDetail.class)))
+  public ProblemDetail handleManifestChanged(ManifestChangedException ex) {
+    logger.debug("Manifest changed since review: {}", ex.getMessage());
+    ProblemDetail problemDetail =
+        ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    problemDetail.setTitle("Manifest Changed Since Review");
     return problemDetail;
   }
 

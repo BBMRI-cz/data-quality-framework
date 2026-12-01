@@ -1,18 +1,24 @@
 package eu.bbmri_eric.quality.agent.server.controller;
 
 import eu.bbmri_eric.quality.agent.dataquality.dto.QualityCheckDTO;
+import eu.bbmri_eric.quality.agent.server.ManifestReviewService;
 import eu.bbmri_eric.quality.agent.server.ManifestService;
 import eu.bbmri_eric.quality.agent.server.dto.ManifestDownloadDto;
 import eu.bbmri_eric.quality.agent.server.dto.ManifestDto;
+import eu.bbmri_eric.quality.agent.server.dto.ManifestInstallRequestDto;
+import eu.bbmri_eric.quality.agent.server.dto.ManifestVersionChangesDto;
+import eu.bbmri_eric.quality.agent.server.dto.ManifestVersionRef;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -30,9 +36,11 @@ import org.springframework.web.bind.annotation.RestController;
 class ManifestController {
 
   private final ManifestService manifestService;
+  private final ManifestReviewService manifestReviewService;
 
-  ManifestController(ManifestService manifestService) {
+  ManifestController(ManifestService manifestService, ManifestReviewService manifestReviewService) {
     this.manifestService = manifestService;
+    this.manifestReviewService = manifestReviewService;
   }
 
   @GetMapping
@@ -73,17 +81,35 @@ class ManifestController {
         manifestService.fetchVersionQualityChecks(serverId, manifestId, versionId));
   }
 
-  @PostMapping("/{manifestId}/versions/{version}/download")
+  @GetMapping("/{manifestId}/versions/{version}/changes")
   @Operation(
-      summary = "Download manifest version",
+      summary = "Review manifest version changes",
       description =
-          "Downloads a manifest version from the central server and persists the manifest together with its quality checks locally")
-  public ResponseEntity<ManifestDownloadDto> download(
+          "Verifies the version's signature and compares its quality checks with the checks installed from this manifest, with warnings for queries that need a closer look. Nothing is installed.")
+  public ResponseEntity<ManifestVersionChangesDto> reviewVersionChanges(
       @Parameter(description = "Server ID", required = true) @PathVariable String serverId,
       @Parameter(description = "Manifest ID on the central server", required = true) @PathVariable
           Long manifestId,
       @Parameter(description = "Version number of the manifest", required = true) @PathVariable
           int version) {
-    return ResponseEntity.ok(manifestService.downloadManifest(serverId, manifestId, version));
+    return ResponseEntity.ok(
+        manifestReviewService.reviewVersion(new ManifestVersionRef(serverId, manifestId, version)));
+  }
+
+  @PostMapping("/{manifestId}/versions/{version}/download")
+  @Operation(
+      summary = "Download manifest version",
+      description =
+          "Downloads a manifest version from the central server and persists the manifest together with its quality checks locally, only if the fingerprint matches the reviewed changes; returns 409 otherwise")
+  public ResponseEntity<ManifestDownloadDto> download(
+      @Parameter(description = "Server ID", required = true) @PathVariable String serverId,
+      @Parameter(description = "Manifest ID on the central server", required = true) @PathVariable
+          Long manifestId,
+      @Parameter(description = "Version number of the manifest", required = true) @PathVariable
+          int version,
+      @Valid @RequestBody ManifestInstallRequestDto request) {
+    return ResponseEntity.ok(
+        manifestService.downloadManifest(
+            new ManifestVersionRef(serverId, manifestId, version), request.getFingerprint()));
   }
 }

@@ -95,7 +95,7 @@
                   icon="bi bi-download"
                   :text="`Download v${selectedVersion.version}`"
                   :loading="downloading"
-                  @click="downloadSelectedVersion"
+                  @click="reviewSelectedVersion"
                 />
               </div>
             </div>
@@ -141,6 +141,15 @@
         <pre class="json-viewer">{{ formattedBody }}</pre>
       </template>
     </BaseModal>
+
+    <!-- Install Review Modal -->
+    <ManifestInstallReviewModal
+      :show="showReviewModal"
+      :changes="reviewChanges"
+      :installing="installing"
+      @close="showReviewModal = false"
+      @confirm="installReviewedVersion"
+    />
   </div>
 </template>
 
@@ -153,6 +162,7 @@
   import BaseModal from '@/components/BaseModal.vue';
   import FormSelect from '@/components/forms/FormSelect.vue';
   import ManifestQualityChecksTable from '@/components/manifests/ManifestQualityChecksTable.vue';
+  import ManifestInstallReviewModal from '@/components/manifests/ManifestInstallReviewModal.vue';
   import { serverService } from '@/services/serverService.js';
   import { manifestService } from '@/services/manifestService.js';
   import { notificationService } from '@/services/notificationService.js';
@@ -173,6 +183,9 @@
   const checksLoading = ref(false);
   const checksError = ref(null);
   const downloading = ref(false);
+  const showReviewModal = ref(false);
+  const reviewChanges = ref(null);
+  const installing = ref(false);
 
   // Guards against out-of-order responses when the user switches versions quickly
   let checksRequestSeq = 0;
@@ -245,21 +258,56 @@
     }
   }
 
-  async function downloadSelectedVersion() {
+  async function reviewSelectedVersion() {
     if (!selectedVersion.value) {
       return;
     }
     downloading.value = true;
     try {
-      const result = await manifestService.downloadManifestVersion(
+      const changes = await manifestService.getVersionChanges(
         serverId,
         manifestId,
         selectedVersion.value.version
+      );
+      if (changes.upToDate) {
+        notificationService.info(
+          'Already Installed',
+          `v${changes.version} of "${changes.name}" is already installed and unchanged.`
+        );
+        return;
+      }
+      reviewChanges.value = changes;
+      showReviewModal.value = true;
+    } catch (err) {
+      notificationService.error(
+        'Review Failed',
+        err.response?.data?.detail ||
+          err.response?.data?.message ||
+          'Unable to review this manifest version. Please try again.'
+      );
+    } finally {
+      downloading.value = false;
+    }
+  }
+
+  async function installReviewedVersion() {
+    const reviewed = reviewChanges.value;
+    if (!reviewed) {
+      return;
+    }
+    installing.value = true;
+    try {
+      const result = await manifestService.downloadManifestVersion(
+        serverId,
+        manifestId,
+        reviewed.version,
+        reviewed.fingerprint
       );
       notificationService.success(
         'Download Complete',
         `Installed v${result.installedVersion} of "${result.name}" with ${result.installedChecks} quality checks.`
       );
+      showReviewModal.value = false;
     } catch (err) {
       notificationService.error(
         'Download Failed',
@@ -267,8 +315,9 @@
           err.response?.data?.message ||
           'Unable to download this manifest version. Please try again.'
       );
+      showReviewModal.value = false;
     } finally {
-      downloading.value = false;
+      installing.value = false;
     }
   }
 
