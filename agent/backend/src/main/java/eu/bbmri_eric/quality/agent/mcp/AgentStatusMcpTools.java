@@ -1,12 +1,14 @@
 package eu.bbmri_eric.quality.agent.mcp;
 
 import eu.bbmri_eric.quality.agent.dataquality.DataStoreFactory;
+import eu.bbmri_eric.quality.agent.dataquality.dto.DBStatus;
 import eu.bbmri_eric.quality.agent.dataquality.dto.DatabaseHealthDTO;
 import eu.bbmri_eric.quality.agent.server.ServerService;
 import eu.bbmri_eric.quality.agent.server.dto.ServerDto;
 import eu.bbmri_eric.quality.agent.settings.SettingsService;
 import eu.bbmri_eric.quality.agent.settings.dto.SettingsDTO;
 import java.util.List;
+import org.json.JSONObject;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -42,7 +44,23 @@ class AgentStatusMcpTools {
               idempotentHint = true,
               openWorldHint = false))
   public DatabaseHealthDTO getHealth() {
-    return dataStoreFactory.resolveDataStore().checkHealthV2();
+    try {
+      return toHealthDTO(dataStoreFactory.resolveDataStore().checkHealth());
+    } catch (Exception e) {
+      return new DatabaseHealthDTO(DBStatus.DOWN, e.getMessage(), null);
+    }
+  }
+
+  private static DatabaseHealthDTO toHealthDTO(JSONObject health) {
+    if ("UP".equals(health.optString("status"))) {
+      Object details = health.opt("details");
+      String detailsText =
+          details == null || JSONObject.NULL.equals(details) ? null : details.toString();
+      return new DatabaseHealthDTO(DBStatus.UP, null, detailsText);
+    }
+    JSONObject details = health.optJSONObject("details");
+    String error = details == null ? null : details.optString("error", null);
+    return new DatabaseHealthDTO(DBStatus.DOWN, error, null);
   }
 
   /** Returns the agent settings with secrets redacted. */
@@ -64,7 +82,37 @@ class AgentStatusMcpTools {
     settings.setFhirPassword(null);
     settings.setSqlPassword(null);
     settings.setOmicsboxApiToken(null);
+    settings.setFhirUrl(sanitizeUrl(settings.getFhirUrl()));
+    settings.setSqlUrl(sanitizeUrl(settings.getSqlUrl()));
+    settings.setOmicsboxUrl(sanitizeUrl(settings.getOmicsboxUrl()));
     return settings;
+  }
+
+  private static String sanitizeUrl(String url) {
+    if (url == null || url.isBlank()) {
+      return url;
+    }
+    String sanitized = url;
+    int schemeEnd = sanitized.indexOf("://");
+    if (schemeEnd >= 0) {
+      int authorityEnd = firstIndexOf(sanitized, schemeEnd + 3, '/', '?', ';');
+      int userInfoEnd = sanitized.lastIndexOf('@', authorityEnd - 1);
+      if (userInfoEnd > schemeEnd + 2) {
+        sanitized = sanitized.substring(0, schemeEnd + 3) + sanitized.substring(userInfoEnd + 1);
+      }
+    }
+    return sanitized.substring(0, firstIndexOf(sanitized, 0, '?', ';'));
+  }
+
+  private static int firstIndexOf(String value, int from, char... candidates) {
+    for (int i = from; i < value.length(); i++) {
+      for (char candidate : candidates) {
+        if (value.charAt(i) == candidate) {
+          return i;
+        }
+      }
+    }
+    return value.length();
   }
 
   /** Lists the central servers this agent is registered with. */

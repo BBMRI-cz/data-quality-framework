@@ -4,6 +4,7 @@ import static org.springframework.security.config.http.SessionCreationPolicy.STA
 
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -46,7 +47,8 @@ class SecurityConfig {
   }
 
   @Bean
-  SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+  SecurityFilterChain securityFilterChain(
+      HttpSecurity http, @Value("${app.mcp.enabled:false}") boolean mcpEnabled) throws Exception {
     // Not relevant for JWT token based auth
     http.csrf(AbstractHttpConfigurer::disable)
         .cors(Customizer.withDefaults())
@@ -61,26 +63,27 @@ class SecurityConfig {
         .addFilterBefore(httpRequestLoggingFilter, JwtAuthenticationFilter.class)
         .addFilterBefore(loginRateLimitFilter, UsernamePasswordAuthenticationFilter.class)
         .authorizeHttpRequests(
-            auth ->
-                auth.dispatcherTypeMatchers(DispatcherType.ASYNC)
-                    .permitAll()
-                    .requestMatchers(HttpMethod.OPTIONS, "/**")
-                    .permitAll()
-                    .requestMatchers(HttpMethod.POST, "/api/auth/login")
-                    .permitAll()
-                    .requestMatchers(
-                        "/api/health",
-                        "/api/info",
-                        "/api/swagger-ui.html",
-                        "/api/swagger-ui/**",
-                        "/api/api-docs/**")
-                    .permitAll()
-                    .requestMatchers("/api/**")
-                    .authenticated()
-                    .requestMatchers("/mcp", "/mcp/**")
-                    .authenticated()
-                    .anyRequest()
-                    .permitAll())
+            auth -> {
+              auth.dispatcherTypeMatchers(DispatcherType.ASYNC)
+                  .permitAll()
+                  .requestMatchers(HttpMethod.OPTIONS, "/**")
+                  .permitAll()
+                  .requestMatchers(HttpMethod.POST, "/api/auth/login")
+                  .permitAll()
+                  .requestMatchers(
+                      "/api/health",
+                      "/api/info",
+                      "/api/swagger-ui.html",
+                      "/api/swagger-ui/**",
+                      "/api/api-docs/**")
+                  .permitAll()
+                  .requestMatchers("/api/**")
+                  .authenticated();
+              if (mcpEnabled) {
+                auth.requestMatchers("/mcp", "/mcp/**").authenticated();
+              }
+              auth.anyRequest().permitAll();
+            })
         .exceptionHandling(
             ex ->
                 ex.accessDeniedHandler(

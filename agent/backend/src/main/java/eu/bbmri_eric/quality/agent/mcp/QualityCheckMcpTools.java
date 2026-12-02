@@ -104,7 +104,7 @@ class QualityCheckMcpTools {
       annotations =
           @McpTool.McpAnnotations(
               readOnlyHint = false,
-              destructiveHint = false,
+              destructiveHint = true,
               idempotentHint = false,
               openWorldHint = false))
   public QualityCheckDTO updateQualityCheck(

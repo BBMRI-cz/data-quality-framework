@@ -126,6 +126,13 @@ class McpServerIntegrationTest {
         assertThat(schema).contains("warningThreshold").contains("query").contains("name");
       }
     }
+
+    List<String> destructiveTools = List.of("update_quality_check", "delete_quality_check");
+    for (JsonNode tool : tools) {
+      if (destructiveTools.contains(tool.get("name").asText())) {
+        assertThat(tool.get("annotations").get("destructiveHint").asBoolean()).isTrue();
+      }
+    }
   }
 
   @Test
@@ -223,6 +230,54 @@ class McpServerIntegrationTest {
   }
 
   @Test
+  void getSettings_neverRevealsUrlCredentialsInSemicolonForms() throws Exception {
+    SettingsDTO current = settingsService.getSettings();
+    String originalSqlUrl = current.getSqlUrl();
+    String originalFhirUrl = current.getFhirUrl();
+    String originalOmicsboxUrl = current.getOmicsboxUrl();
+    String secret = "test-secret-" + UUID.randomUUID();
+    current.setSqlUrl("jdbc:postgresql://db.internal:5432/q;password=" + secret);
+    current.setFhirUrl("https://user:" + secret + "@fhir.internal/fhir");
+    current.setOmicsboxUrl("http://user:" + secret + "@box.internal:8080/");
+    settingsService.updateSettings(current);
+    try {
+      String text = toolText("get_settings", Map.of());
+      assertThat(text).doesNotContain(secret);
+      assertThat(text).contains("db.internal").contains("fhir.internal").contains("box.internal");
+    } finally {
+      restoreUrls(originalSqlUrl, originalFhirUrl, originalOmicsboxUrl);
+    }
+  }
+
+  @Test
+  void getSettings_neverRevealsUrlCredentialsInQueryForms() throws Exception {
+    SettingsDTO current = settingsService.getSettings();
+    String originalSqlUrl = current.getSqlUrl();
+    String originalFhirUrl = current.getFhirUrl();
+    String originalOmicsboxUrl = current.getOmicsboxUrl();
+    String secret = "test-secret-" + UUID.randomUUID();
+    current.setSqlUrl("jdbc:postgresql://db.internal:5432/q?user=admin&password=" + secret);
+    current.setFhirUrl("https://fhir.internal:443/fhir?access_token=" + secret);
+    current.setOmicsboxUrl("http://box.internal:8080/?token=" + secret);
+    settingsService.updateSettings(current);
+    try {
+      String text = toolText("get_settings", Map.of());
+      assertThat(text).doesNotContain(secret);
+      assertThat(text).contains("db.internal").contains("fhir.internal").contains("box.internal");
+    } finally {
+      restoreUrls(originalSqlUrl, originalFhirUrl, originalOmicsboxUrl);
+    }
+  }
+
+  private void restoreUrls(String sqlUrl, String fhirUrl, String omicsboxUrl) {
+    SettingsDTO restored = settingsService.getSettings();
+    restored.setSqlUrl(sqlUrl);
+    restored.setFhirUrl(fhirUrl);
+    restored.setOmicsboxUrl(omicsboxUrl);
+    settingsService.updateSettings(restored);
+  }
+
+  @Test
   void getReport_neverLeaksPatientIdsOrRawValues() throws Exception {
     String patientId = "SEED-PATIENT-" + UUID.randomUUID();
     long reportId = seedGeneratedReportWithPatient(patientId);
@@ -308,6 +363,8 @@ class McpServerIntegrationTest {
   }
 
   private String toolText(String toolName, Map<String, Object> arguments) throws Exception {
-    return toolResult(toolName, arguments).path("content").get(0).get("text").asText();
+    JsonNode result = toolResult(toolName, arguments);
+    assertThat(result.path("isError").asBoolean(false)).isFalse();
+    return result.path("content").get(0).get("text").asText();
   }
 }

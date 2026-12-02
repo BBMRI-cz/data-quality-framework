@@ -40,4 +40,22 @@ class McpDisabledTest {
         .perform(get("/mcp").header(HttpHeaders.ACCEPT, ACCEPT_VALUE))
         .andExpect(status().isNotFound());
   }
+
+  @Test
+  void getMcp_whenDisabledWithoutCredentials_returnsNotFound() throws Exception {
+    mockMvc
+        .perform(get("/mcp").header(HttpHeaders.ACCEPT, ACCEPT_VALUE))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void postMcp_whenDisabledWithoutCredentials_returnsNotFound() throws Exception {
+    mockMvc
+        .perform(
+            post("/mcp")
+                .contentType(MediaType.APPLICATION_JSON)
+                .header(HttpHeaders.ACCEPT, ACCEPT_VALUE)
+                .content("{}"))
+        .andExpect(status().isNotFound());
+  }
 }
