@@ -104,8 +104,9 @@
                     rows="16"
                     placeholder="Enter the query for this quality check..."
                     :readonly="!authStore.isAdmin || saving"
+                    :error="validationErrors.query"
                   />
-                  <small class="form-text text-muted mt-2">
+                  <small v-if="!validationErrors.query" class="form-text text-muted mt-2">
                     <template v-if="isNew">
                       The query is saved as version 1 when you create the quality check.
                     </template>
@@ -308,6 +309,7 @@
 
   const validationErrors = reactive({
     name: '',
+    query: '',
     warningThreshold: '',
     errorThreshold: '',
   });
@@ -337,6 +339,13 @@
     );
   });
 
+  // Blank queries are rejected by the version endpoint, so clearing an
+  // existing query is an invalid edit, not a no-op.
+  const queryCleared = computed(() => {
+    const baseline = (latestVersion.value?.query ?? '').trim();
+    return !!baseline && !editForm.query.trim();
+  });
+
   const hasChanges = computed(() => {
     if (isNew.value) return true;
     if (!qualityCheck.value) return false;
@@ -355,7 +364,8 @@
       editForm.warningThreshold !== qualityCheck.value.warningThreshold ||
       editForm.errorThreshold !== qualityCheck.value.errorThreshold ||
       keywordsChanged ||
-      queryChanged.value
+      queryChanged.value ||
+      queryCleared.value
     );
   });
 
@@ -407,6 +417,7 @@
 
   const validate = () => {
     validationErrors.name = '';
+    validationErrors.query = '';
     validationErrors.warningThreshold = '';
     validationErrors.errorThreshold = '';
 
@@ -414,6 +425,12 @@
 
     if (!editForm.name.trim()) {
       validationErrors.name = 'Name is required';
+      isValid = false;
+    }
+
+    if (queryCleared.value) {
+      validationErrors.query =
+        'Query cannot be empty. Versions are immutable, so the existing query cannot be removed — restore it or enter a new query.';
       isValid = false;
     }
 
@@ -490,25 +507,48 @@
           errorThreshold: editForm.errorThreshold,
         });
 
-        // Save keywords
-        await apiService.setKeywords(checkId.value, keywords.value);
+        // Keywords and the new version are separate requests issued after the
+        // metadata update: if either fails, the already-committed changes are
+        // reloaded and only the failed step is reported, instead of claiming
+        // the whole save failed.
+        const draftKeywords = [...keywords.value];
+        const draftQuery = editForm.query;
+        const draftQueryType = editForm.queryType;
+        let stepError = null;
+        try {
+          await apiService.setKeywords(checkId.value, draftKeywords);
 
-        // A changed query creates a new immutable version
-        if (queryChanged.value) {
-          await apiService.createQualityCheckVersion(
-            checkId.value,
-            editForm.query.trim(),
-            editForm.queryType
-          );
+          // A changed query creates a new immutable version
+          if (queryChanged.value) {
+            await apiService.createQualityCheckVersion(
+              checkId.value,
+              draftQuery.trim(),
+              draftQueryType
+            );
+          }
+        } catch (err) {
+          stepError = err;
         }
 
-        notificationService.success(
-          'Quality Check Updated',
-          'Your changes have been saved successfully'
-        );
-
-        // Reload the data to show updated information
+        // Reload so the UI reflects exactly what was persisted server-side
         await loadQualityCheck();
+
+        if (stepError) {
+          // Keep the edits that failed to persist so the user can retry saving
+          keywords.value = draftKeywords;
+          editForm.query = draftQuery;
+          editForm.queryType = draftQueryType;
+          console.error('Error saving quality check:', stepError);
+          notificationService.error(
+            'Partially Saved',
+            `${stepError.message || 'The save could not be completed.'} The changes that were already saved have been kept — press Save again to retry the remaining ones.`
+          );
+        } else {
+          notificationService.success(
+            'Quality Check Updated',
+            'Your changes have been saved successfully'
+          );
+        }
       }
     } catch (err) {
       error.value = err.message || 'Failed to save quality check';
@@ -558,6 +598,7 @@
     newKeyword.value = '';
 
     validationErrors.name = '';
+    validationErrors.query = '';
     validationErrors.warningThreshold = '';
     validationErrors.errorThreshold = '';
 
