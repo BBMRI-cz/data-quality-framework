@@ -1,172 +1,93 @@
 <template>
   <div class="card border-0 shadow-sm mb-4">
     <div class="card-header bg-white border-bottom py-3">
-      <h5 class="mb-0 fw-semibold">
-        <i class="bi bi-clock-history text-primary me-2"></i>
-        Versions
-      </h5>
+      <div class="d-flex justify-content-between align-items-center">
+        <h5 class="mb-0 fw-semibold">
+          <i class="bi bi-clock-history text-primary me-2"></i>
+          Version History
+        </h5>
+        <span class="badge bg-secondary">{{ sortedVersions.length }}</span>
+      </div>
     </div>
     <div class="card-body p-4">
       <div v-if="sortedVersions.length === 0" class="text-muted">
         <i class="bi bi-inbox me-1"></i>No versions yet
       </div>
       <ul v-else class="list-group list-group-flush">
-        <li v-for="version in sortedVersions" :key="version.id" class="list-group-item px-0">
-          <div class="d-flex justify-content-between align-items-center">
-            <span>
+        <li
+          v-for="version in sortedVersions"
+          :key="versionKey(version)"
+          class="list-group-item px-0"
+        >
+          <button
+            type="button"
+            class="version-toggle"
+            :aria-expanded="isExpanded(version) ? 'true' : 'false'"
+            :aria-controls="`version-body-${versionKey(version)}`"
+            @click="toggleVersion(version)"
+          >
+            <span class="d-flex align-items-center gap-2 flex-wrap text-start">
               <span class="badge bg-primary">v{{ version.version }}</span>
-              <span class="badge bg-secondary ms-1">{{ formatQueryType(version.type) }}</span>
+              <span class="badge bg-secondary">{{ formatQueryType(version.type) }}</span>
+              <span v-if="version.version === latestVersionNumber" class="badge bg-success">
+                Current
+              </span>
+              <span class="text-muted small font-monospace">{{ version.hash }}</span>
             </span>
-            <span class="text-muted small font-monospace">{{ version.hash }}</span>
-          </div>
-          <CodeViewer v-if="version.query" :code="version.query" :language="version.type" />
-          <div v-else class="mt-2 text-muted small">
-            <i class="bi bi-dash-circle me-1"></i>No query body stored
+            <i
+              class="bi flex-shrink-0"
+              :class="isExpanded(version) ? 'bi-chevron-up' : 'bi-chevron-down'"
+              :title="isExpanded(version) ? 'Collapse' : 'Expand'"
+            ></i>
+          </button>
+          <div v-if="isExpanded(version)" :id="`version-body-${versionKey(version)}`">
+            <CodeViewer v-if="version.query" :code="version.query" :language="version.type" />
+            <div v-else class="mt-2 text-muted small">
+              <i class="bi bi-dash-circle me-1"></i>No query body stored
+            </div>
           </div>
         </li>
       </ul>
-
-      <template v-if="authStore.isAdmin">
-        <hr class="my-4" />
-
-        <h6 class="fw-semibold mb-3">
-          <i class="bi bi-plus-circle me-1"></i>
-          Add New Version
-        </h6>
-        <div class="mb-3">
-          <label for="new-version-type" class="form-label">Query Type</label>
-          <select
-            id="new-version-type"
-            v-model="newVersionType"
-            class="form-select"
-            :disabled="savingVersion"
-          >
-            <option v-for="type in QUERY_TYPES" :key="type" :value="type">
-              {{ formatQueryType(type) }}
-            </option>
-          </select>
-        </div>
-        <FormCodeEditor
-          v-model="newVersionQuery"
-          :language="newVersionType"
-          rows="4"
-          placeholder="Enter the query for the new version..."
-          :readonly="savingVersion"
-        />
-        <button
-          class="btn btn-primary"
-          :disabled="!newVersionQuery.trim() || savingVersion"
-          @click="requestAddVersion"
-        >
-          <span
-            v-if="savingVersion"
-            class="spinner-border spinner-border-sm me-2"
-            role="status"
-          ></span>
-          <i v-else class="bi bi-plus-lg me-2"></i>
-          Add Version
-        </button>
-      </template>
     </div>
-
-    <ConfirmModal
-      :show="showConfirm"
-      title="Add New Version"
-      subtitle="Confirm version creation"
-      message="You are about to create a new version of this quality check:"
-      confirm-text="Yes, Add Version"
-      :loading="savingVersion"
-      @close="cancelAddVersion"
-      @confirm="confirmAddVersion"
-    >
-      <template #body>
-        <div class="py-2">
-          <p class="mb-2">
-            <span class="text-muted small me-1">Query Type:</span>
-            <span class="badge bg-secondary">{{ formatQueryType(pendingType) }}</span>
-          </p>
-          <CodeViewer class="text-start" :code="pendingQuery" :language="pendingType" />
-          <p class="text-muted small mt-2 mb-0">
-            <i class="bi bi-info-circle me-1"></i>
-            The new version will be immutable once created.
-          </p>
-        </div>
-      </template>
-    </ConfirmModal>
   </div>
 </template>
 
 <script setup>
-  import { ref, computed, defineAsyncComponent } from 'vue';
-  import { authStore } from '@/stores/authStore.js';
-  import { apiService } from '@/services/apiService.js';
-  import { notificationService } from '@/services/notificationService.js';
-  import { QUERY_TYPES, formatQueryType } from '@/utils/queryTypeUtils.js';
-  import ConfirmModal from './ConfirmModal.vue';
+  import { computed, reactive, defineAsyncComponent } from 'vue';
+  import { formatQueryType } from '@/utils/queryTypeUtils.js';
 
   const CodeViewer = defineAsyncComponent(() => import('./CodeViewer.vue'));
-  const FormCodeEditor = defineAsyncComponent(() => import('./forms/FormCodeEditor.vue'));
 
+  /**
+   * Collapsible history of quality check versions. Each version starts
+   * collapsed and can be expanded to show its query; the newest version is
+   * marked as current.
+   */
   const props = defineProps({
     versions: {
       type: Array,
       default: () => [],
     },
-    checkId: {
-      type: [Number, String],
-      required: true,
-    },
   });
 
-  const emit = defineEmits(['version-added']);
+  const expandedIds = reactive(new Set());
 
-  const newVersionQuery = ref('');
-  const newVersionType = ref('UNKNOWN');
-  const savingVersion = ref(false);
-  const showConfirm = ref(false);
-  const pendingQuery = ref('');
-  const pendingType = ref('UNKNOWN');
+  const sortedVersions = computed(() => [...props.versions].sort((a, b) => b.version - a.version));
 
-  const sortedVersions = computed(() => [...props.versions].sort((a, b) => a.version - b.version));
+  const latestVersionNumber = computed(() =>
+    sortedVersions.value.length > 0 ? sortedVersions.value[0].version : null
+  );
 
-  const requestAddVersion = () => {
-    const query = newVersionQuery.value.trim();
-    if (!query || savingVersion.value) return;
-    pendingQuery.value = query;
-    pendingType.value = newVersionType.value;
-    showConfirm.value = true;
-  };
+  const versionKey = (version) => version.id ?? `v${version.version}`;
 
-  const cancelAddVersion = () => {
-    if (savingVersion.value) return;
-    showConfirm.value = false;
-    pendingQuery.value = '';
-  };
+  const isExpanded = (version) => expandedIds.has(versionKey(version));
 
-  const confirmAddVersion = async () => {
-    if (!pendingQuery.value || savingVersion.value) return;
-
-    savingVersion.value = true;
-    try {
-      const created = await apiService.createQualityCheckVersion(
-        props.checkId,
-        pendingQuery.value,
-        pendingType.value
-      );
-      newVersionQuery.value = '';
-      newVersionType.value = 'UNKNOWN';
-      pendingQuery.value = '';
-      showConfirm.value = false;
-      emit('version-added', created);
-      notificationService.success(
-        'Version Added',
-        `Version ${created.version} created successfully`
-      );
-    } catch (err) {
-      console.error('Error adding version:', err);
-      notificationService.error('Add Version Failed', err.message || 'Failed to add version');
-    } finally {
-      savingVersion.value = false;
+  const toggleVersion = (version) => {
+    const key = versionKey(version);
+    if (expandedIds.has(key)) {
+      expandedIds.delete(key);
+    } else {
+      expandedIds.add(key);
     }
   };
 </script>
@@ -175,5 +96,30 @@
   .font-monospace {
     font-family: var(--font-mono), monospace;
     font-size: 0.875rem;
+  }
+
+  /* Full-width row that toggles a version's query */
+  .version-toggle {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--spacing-md);
+    width: 100%;
+    padding: var(--spacing-sm) 0;
+    background: none;
+    border: none;
+    text-align: start;
+    cursor: pointer;
+    color: inherit;
+  }
+
+  .version-toggle:hover {
+    color: var(--color-primary);
+  }
+
+  .version-toggle:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
   }
 </style>
