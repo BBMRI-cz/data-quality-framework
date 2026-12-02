@@ -19,9 +19,7 @@
             </span>
             <span class="text-muted small font-monospace">{{ version.hash }}</span>
           </div>
-          <pre v-if="version.query" class="mt-2 mb-0 p-2 bg-light rounded font-monospace small">{{
-            version.query
-          }}</pre>
+          <CodeViewer v-if="version.query" :code="version.query" :language="version.type" />
           <div v-else class="mt-2 text-muted small">
             <i class="bi bi-dash-circle me-1"></i>No query body stored
           </div>
@@ -48,15 +46,13 @@
             </option>
           </select>
         </div>
-        <div class="mb-3">
-          <textarea
-            v-model="newVersionQuery"
-            class="form-control font-monospace"
-            rows="4"
-            placeholder="Enter the query for the new version..."
-            :disabled="savingVersion"
-          ></textarea>
-        </div>
+        <FormCodeEditor
+          v-model="newVersionQuery"
+          :language="newVersionType"
+          rows="4"
+          placeholder="Enter the query for the new version..."
+          :readonly="savingVersion"
+        />
         <button
           class="btn btn-primary"
           :disabled="!newVersionQuery.trim() || savingVersion"
@@ -89,9 +85,7 @@
             <span class="text-muted small me-1">Query Type:</span>
             <span class="badge bg-secondary">{{ formatQueryType(pendingType) }}</span>
           </p>
-          <pre class="mb-0 mx-auto p-2 bg-light rounded font-monospace small text-start">{{
-            pendingQuery
-          }}</pre>
+          <CodeViewer class="text-start" :code="pendingQuery" :language="pendingType" />
           <p class="text-muted small mt-2 mb-0">
             <i class="bi bi-info-circle me-1"></i>
             The new version will be immutable once created.
@@ -103,12 +97,15 @@
 </template>
 
 <script setup>
-  import { ref, computed } from 'vue';
+  import { ref, computed, defineAsyncComponent } from 'vue';
   import { authStore } from '@/stores/authStore.js';
   import { apiService } from '@/services/apiService.js';
   import { notificationService } from '@/services/notificationService.js';
   import { QUERY_TYPES, formatQueryType } from '@/utils/queryTypeUtils.js';
   import ConfirmModal from './ConfirmModal.vue';
+
+  const CodeViewer = defineAsyncComponent(() => import('./CodeViewer.vue'));
+  const FormCodeEditor = defineAsyncComponent(() => import('./forms/FormCodeEditor.vue'));
 
   const props = defineProps({
     versions: {
@@ -178,9 +175,5 @@
   .font-monospace {
     font-family: var(--font-mono), monospace;
     font-size: 0.875rem;
-  }
-
-  .bg-light {
-    background-color: #f8f9fa !important;
   }
 </style>

@@ -233,13 +233,15 @@
         <span class="badge bg-primary">v{{ queryModalVersion }}</span>
         <span class="badge bg-secondary ms-1">{{ formatQueryType(queryModalType) }}</span>
       </div>
-      <pre class="query-full font-monospace bg-light rounded p-3 mb-0">{{ fullQuery }}</pre>
+      <div class="query-full">
+        <CodeViewer :code="fullQuery" :language="queryModalType" />
+      </div>
     </BaseModal>
   </div>
 </template>
 
 <script setup>
-  import { ref, reactive, computed, onMounted } from 'vue';
+  import { ref, reactive, computed, onMounted, defineAsyncComponent } from 'vue';
   import { useRoute, useRouter } from 'vue-router';
   import { useHead } from '@unhead/vue';
   import { apiService } from '@/services/apiService.js';
@@ -248,6 +250,8 @@
   import PageHeader from '@/components/ui/PageHeader.vue';
   import ConfirmModal from '@/components/ConfirmModal.vue';
   import BaseModal from '@/components/BaseModal.vue';
+
+  const CodeViewer = defineAsyncComponent(() => import('@/components/CodeViewer.vue'));
 
   const QUERY_PREVIEW_LENGTH = 80;
 
