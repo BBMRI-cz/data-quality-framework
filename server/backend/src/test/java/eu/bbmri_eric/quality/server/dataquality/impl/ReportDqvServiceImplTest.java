@@ -13,14 +13,19 @@ import eu.bbmri_eric.quality.server.dataquality.domain.QualityCheck;
 import eu.bbmri_eric.quality.server.dataquality.domain.QualityCheckVersion;
 import eu.bbmri_eric.quality.server.dataquality.domain.QueryType;
 import eu.bbmri_eric.quality.server.dataquality.domain.Report;
+import eu.bbmri_eric.quality.server.dataquality.domain.ReportPrivacy;
 import java.io.StringReader;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.apache.jena.datatypes.xsd.XSDDatatype;
+import org.apache.jena.query.QueryExecutionFactory;
+import org.apache.jena.rdf.model.Literal;
 import org.apache.jena.rdf.model.Model;
 import org.apache.jena.rdf.model.ModelFactory;
 import org.apache.jena.rdf.model.Property;
+import org.apache.jena.rdf.model.RDFNode;
 import org.apache.jena.rdf.model.Resource;
 import org.apache.jena.riot.Lang;
 import org.apache.jena.riot.RDFDataMgr;
@@ -41,11 +46,41 @@ class ReportDqvServiceImplTest {
 
   private static final String AGENT_ID = "agent-42";
   private static final String TIMESTAMP = "2026-01-15T10:15:30Z";
+  private static final String BASE = "http://localhost/api/v1/";
   private static final String NS_DQV = "http://www.w3.org/ns/dqv#";
   private static final String NS_OA = "http://www.w3.org/ns/oa#";
   private static final String NS_PROV = "http://www.w3.org/ns/prov#";
+  private static final String NS_OWL = "http://www.w3.org/2002/07/owl#";
   private static final String NS_FDQF =
       "https://github.com/bbmri-cz/data-quality-framework/ns/fdqf#";
+  private static final String LINKED_MEASUREMENTS_QUERY =
+      """
+      PREFIX dqv: <http://www.w3.org/ns/dqv#>
+      PREFIX prov: <http://www.w3.org/ns/prov#>
+      PREFIX fdqf: <https://github.com/bbmri-cz/data-quality-framework/ns/fdqf#>
+      ASK WHERE {
+        ?m a dqv:QualityMeasurement .
+        ?m prov:wasGeneratedBy ?a .
+        ?a a prov:Activity ;
+           prov:qualifiedAssociation [ prov:hadPlan ?p ] .
+        ?p a fdqf:PrivacyMechanism .
+      }
+      """;
+  private static final String UNLINKED_MEASUREMENTS_QUERY =
+      """
+      PREFIX dqv: <http://www.w3.org/ns/dqv#>
+      PREFIX prov: <http://www.w3.org/ns/prov#>
+      PREFIX fdqf: <https://github.com/bbmri-cz/data-quality-framework/ns/fdqf#>
+      ASK WHERE {
+        ?m a dqv:QualityMeasurement .
+        FILTER NOT EXISTS {
+          ?m prov:wasGeneratedBy ?a .
+          ?a a prov:Activity ;
+             prov:qualifiedAssociation [ prov:hadPlan ?p ] .
+          ?p a fdqf:PrivacyMechanism .
+        }
+      }
+      """;
 
   private ReportRepository reportRepository;
   private AgentRepository agentRepository;
@@ -60,7 +95,12 @@ class ReportDqvServiceImplTest {
     ObjectProvider<BuildProperties> buildPropertiesProvider = Mockito.mock(ObjectProvider.class);
     when(buildPropertiesProvider.getIfAvailable()).thenReturn(null);
     service =
-        new ReportDqvServiceImpl(reportRepository, agentRepository, buildPropertiesProvider, "");
+        new ReportDqvServiceImpl(
+            reportRepository,
+            agentRepository,
+            buildPropertiesProvider,
+            "",
+            new ReportProvenanceRdf());
   }
 
   @AfterEach
@@ -511,7 +551,8 @@ class ReportDqvServiceImplTest {
             reportRepository,
             agentRepository,
             Mockito.mock(ObjectProvider.class),
-            "https://dq.example.org/fdqf");
+            "https://dq.example.org/fdqf",
+            new ReportProvenanceRdf());
 
     String turtle = configuredService.exportDqv(report.getId());
 
@@ -569,6 +610,164 @@ class ReportDqvServiceImplTest {
             .toList()
             .stream()
             .anyMatch(node -> node.isLiteral() && "NaN".equals(node.asLiteral().getString())));
+  }
+
+  @Test
+  void exportDqv_withPrivacyMetadata_shouldLinkEveryMeasurementToActivityAndPlan() {
+    Report report = provenanceReport("0.7.0", fullPrivacy());
+
+    Model model = parse(service.exportDqv(report.getId()));
+
+    assertFalse(ask(model, UNLINKED_MEASUREMENTS_QUERY));
+    assertTrue(ask(model, LINKED_MEASUREMENTS_QUERY));
+  }
+
+  @Test
+  void exportDqv_withAgentVersion_shouldRecordProducingVersion() {
+    Report report = provenanceReport("0.7.0", null);
+    Agent agent = new Agent(AGENT_ID);
+    agent.setName("Brno Site");
+    agent.setVersion("1.4.2");
+    when(agentRepository.findById(AGENT_ID)).thenReturn(Optional.of(agent));
+
+    Model model = parse(service.exportDqv(report.getId()));
+
+    Resource plainAgent = model.getResource(BASE + "agents/agent-42#agent");
+    Resource producingAgent = model.getResource(BASE + "agents/agent-42/versions/0.7.0#agent");
+    assertEquals(
+        "0.7.0",
+        producingAgent.getProperty(model.createProperty(NS_OWL, "versionInfo")).getString());
+    assertTrue(
+        model.contains(
+            producingAgent, model.createProperty(NS_PROV, "specializationOf"), plainAgent));
+    assertTrue(
+        model.contains(
+            model.getResource(BASE + "reports/" + report.getId() + "#generation"),
+            model.createProperty(NS_PROV, "wasAssociatedWith"),
+            producingAgent));
+    assertEquals(
+        "1.4.2", plainAgent.getProperty(model.createProperty(NS_OWL, "versionInfo")).getString());
+  }
+
+  @Test
+  void exportDqv_withPrivacyMetadata_shouldExportParametersWithDatatypes() {
+    Report report = provenanceReport("0.7.0", fullPrivacy());
+
+    Model model = parse(service.exportDqv(report.getId()));
+
+    Resource plan = model.getResource(BASE + "reports/" + report.getId() + "#privacy");
+    assertTrue(model.contains(plan, RDF.type, model.createResource(NS_FDQF + "PrivacyMechanism")));
+    assertEquals("Laplace", planValue(plan, model, "mechanism").getString());
+    assertEquals("Geometric", planValue(plan, model, "entityTotalMechanism").getString());
+    assertLiteral(planValue(plan, model, "epsilon"), "1.2", XSDDatatype.XSDdouble.getURI());
+    assertLiteral(planValue(plan, model, "delta"), "0.25", XSDDatatype.XSDdouble.getURI());
+    assertLiteral(planValue(plan, model, "minThreshold"), "10", XSDDatatype.XSDinteger.getURI());
+    assertLiteral(
+        planValue(plan, model, "checkResultsEpsilon"), "0.8", XSDDatatype.XSDdouble.getURI());
+    assertLiteral(
+        planValue(plan, model, "entityTotalEpsilon"), "0.4", XSDDatatype.XSDdouble.getURI());
+    assertLiteral(
+        planValue(plan, model, "resultSensitivity"), "2", XSDDatatype.XSDinteger.getURI());
+    assertLiteral(
+        planValue(plan, model, "patientTotalSensitivity"), "1", XSDDatatype.XSDinteger.getURI());
+    assertLiteral(
+        planValue(plan, model, "sampleTotalSensitivity"), "1", XSDDatatype.XSDinteger.getURI());
+    Resource epsilon = model.createResource(NS_FDQF + "epsilon");
+    assertTrue(
+        model.contains(epsilon, RDF.type, model.createResource(NS_OWL + "DatatypeProperty")));
+    assertTrue(
+        model.contains(epsilon, RDFS.range, model.createResource(XSDDatatype.XSDdouble.getURI())));
+  }
+
+  @Test
+  void exportDqv_withPartialPrivacyMetadata_shouldSkipMissingFields() {
+    ReportPrivacy privacy = new ReportPrivacy();
+    privacy.setMechanism("Laplace");
+    privacy.setEpsilon(1.2);
+    Report report = provenanceReport("0.7.0", privacy);
+
+    Model model = parse(service.exportDqv(report.getId()));
+
+    Resource plan = model.getResource(BASE + "reports/" + report.getId() + "#privacy");
+    assertEquals(4, plan.listProperties().toList().size());
+    assertTrue(hasNoStatementWith(model, "delta"));
+    assertTrue(hasNoStatementWith(model, "minThreshold"));
+  }
+
+  @Test
+  void exportDqv_withVersionOnly_shouldNotEmitPlan() {
+    Report report = provenanceReport("0.7.0", null);
+
+    Model model = parse(service.exportDqv(report.getId()));
+
+    assertTrue(
+        model.contains(
+            model.getResource(BASE + "reports/" + report.getId() + "#generation"),
+            RDF.type,
+            model.createResource(NS_PROV + "Activity")));
+    assertTrue(
+        model.contains(
+            model.getResource(BASE + "agents/agent-42/versions/0.7.0#agent"),
+            RDF.type,
+            model.createResource(NS_PROV + "SoftwareAgent")));
+    assertFalse(
+        model.contains(
+            null, model.createProperty(NS_PROV, "qualifiedAssociation"), (RDFNode) null));
+    assertFalse(model.contains(null, RDF.type, model.createResource(NS_FDQF + "PrivacyMechanism")));
+  }
+
+  private Report provenanceReport(String agentVersion, ReportPrivacy privacy) {
+    QualityCheck birthDate = check(1L, "Missing birth date", null, 2.0, 10.0, null, Set.of());
+    QualityCheckVersion birthV1 = version(birthDate, 1, "abc123", QueryType.CQL);
+    QualityCheck coverage = check(2L, "Donor coverage", null, 5.0, 15.0, null, Set.of());
+    QualityCheckVersion coverageV1 = version(coverage, 1, "ghi789", QueryType.UNKNOWN);
+    Report report = new Report();
+    report.setAgentId(AGENT_ID);
+    report.setTotalPatients(150);
+    report.setTotalSamples(420);
+    report.addQualityCheckResult(birthV1, 0.05);
+    report.addQualityCheckResult(coverageV1, 0.03);
+    report.setAgentVersion(agentVersion);
+    report.setPrivacy(privacy);
+    when(reportRepository.findWithDetailsById(report.getId())).thenReturn(Optional.of(report));
+    return report;
+  }
+
+  private static ReportPrivacy fullPrivacy() {
+    ReportPrivacy privacy = new ReportPrivacy();
+    privacy.setMechanism("Laplace");
+    privacy.setEpsilon(1.2);
+    privacy.setDelta(0.25);
+    privacy.setMinThreshold(10);
+    privacy.setCheckResultsEpsilon(0.8);
+    privacy.setEntityTotalEpsilon(0.4);
+    privacy.setEntityTotalMechanism("Geometric");
+    privacy.setResultSensitivity(2);
+    privacy.setPatientTotalSensitivity(1);
+    privacy.setSampleTotalSensitivity(1);
+    return privacy;
+  }
+
+  private static Literal planValue(Resource plan, Model model, String localName) {
+    return plan.getProperty(model.createProperty(NS_FDQF, localName)).getLiteral();
+  }
+
+  private static void assertLiteral(Literal literal, String lexicalForm, String datatypeUri) {
+    assertEquals(lexicalForm, literal.getString());
+    assertEquals(datatypeUri, literal.getDatatypeURI());
+  }
+
+  private static boolean ask(Model model, String query) {
+    try (var execution = QueryExecutionFactory.create(query, model)) {
+      return execution.execAsk();
+    }
+  }
+
+  private static boolean hasNoStatementWith(Model model, String localName) {
+    return model
+        .listStatements(null, model.createProperty(NS_FDQF, localName), (RDFNode) null)
+        .toList()
+        .isEmpty();
   }
 
   private static Category category(long id, String name) {

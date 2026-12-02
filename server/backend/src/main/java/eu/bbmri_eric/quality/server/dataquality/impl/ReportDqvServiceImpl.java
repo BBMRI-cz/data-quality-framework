@@ -58,18 +58,17 @@ class ReportDqvServiceImpl implements ReportDqvService {
 
   private static final String NS_DQV = "http://www.w3.org/ns/dqv#";
   private static final String NS_OA = "http://www.w3.org/ns/oa#";
-  private static final String NS_PROV = "http://www.w3.org/ns/prov#";
+  static final String NS_PROV = "http://www.w3.org/ns/prov#";
   private static final String NS_DCAT = "http://www.w3.org/ns/dcat#";
   private static final String NS_DCTERMS = "http://purl.org/dc/terms/";
   private static final String NS_SKOS = "http://www.w3.org/2004/02/skos/core#";
-  private static final String NS_OWL = "http://www.w3.org/2002/07/owl#";
-  private static final String NS_QB = "http://purl.org/linked-data/cube#";
+  static final String NS_OWL = "http://www.w3.org/2002/07/owl#";
+  static final String NS_QB = "http://purl.org/linked-data/cube#";
   private static final String NS_XSD = "http://www.w3.org/2001/XMLSchema#";
   private static final String NS_OM = "http://www.ontology-of-units-of-measure.org/resource/om-2/";
   private static final String NS_SDMX_ATTRIBUTE =
       "http://purl.org/linked-data/sdmx/2009/attribute#";
-  private static final String NS_FDQF =
-      "https://github.com/bbmri-cz/data-quality-framework/ns/fdqf#";
+  static final String NS_FDQF = "https://github.com/bbmri-cz/data-quality-framework/ns/fdqf#";
 
   private static final String REPORT_DESCRIPTION =
       "Entity totals and check results are noisy values computed by the agent using differential"
@@ -95,16 +94,19 @@ class ReportDqvServiceImpl implements ReportDqvService {
   private final AgentRepository agentRepository;
   private final ObjectProvider<BuildProperties> buildPropertiesProvider;
   private final String configuredBaseIri;
+  private final ReportProvenanceRdf reportProvenanceRdf;
 
   public ReportDqvServiceImpl(
       ReportRepository reportRepository,
       AgentRepository agentRepository,
       ObjectProvider<BuildProperties> buildPropertiesProvider,
-      @Value("${app.dqv.base-iri:}") String configuredBaseIri) {
+      @Value("${app.dqv.base-iri:}") String configuredBaseIri,
+      ReportProvenanceRdf reportProvenanceRdf) {
     this.reportRepository = reportRepository;
     this.agentRepository = agentRepository;
     this.buildPropertiesProvider = buildPropertiesProvider;
     this.configuredBaseIri = configuredBaseIri;
+    this.reportProvenanceRdf = reportProvenanceRdf;
   }
 
   @Override
@@ -133,6 +135,7 @@ class ReportDqvServiceImpl implements ReportDqvService {
     addChecksAndMetrics(model, base, results);
     addMeasurements(model, base, report, results);
     addAnnotations(model, base, report, results, exportedAt, exportId);
+    reportProvenanceRdf.addProvenance(model.getResource(reportIri(base, report)), report);
     return RDFWriter.source(model).lang(Lang.TURTLE).base(base).asString();
   }
 
@@ -655,12 +658,12 @@ class ReportDqvServiceImpl implements ReportDqvService {
     return result.getQualityCheck().getId() + "-v" + result.getVersion().getVersion();
   }
 
-  private static boolean notBlank(String value) {
+  static boolean notBlank(String value) {
     return value != null && !value.isBlank();
   }
 
   /** Percent-encodes all characters outside the RFC 3986 unreserved set within an IRI segment. */
-  private static String encodeSegment(String segment) {
+  static String encodeSegment(String segment) {
     StringBuilder encoded = new StringBuilder(segment.length());
     for (byte b : segment.getBytes(StandardCharsets.UTF_8)) {
       int c = b & 0xFF;
