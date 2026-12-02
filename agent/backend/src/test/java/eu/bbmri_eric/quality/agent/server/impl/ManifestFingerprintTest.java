@@ -72,6 +72,47 @@ class ManifestFingerprintTest {
     assertThat(ManifestFingerprint.of(1L, 2, List.of(minimal))).isNotEqualTo(fingerprint);
   }
 
+  @Test
+  void of_nullDescription_differsFromLiteralNullText() {
+    QualityCheckDTO withoutDescription = check("SELECT 1");
+    withoutDescription.setDescription(null);
+    QualityCheckDTO literalNullDescription = check("SELECT 1");
+    literalNullDescription.setDescription("null");
+
+    assertThat(ManifestFingerprint.of(1L, 2, List.of(withoutDescription)))
+        .isNotEqualTo(ManifestFingerprint.of(1L, 2, List.of(literalNullDescription)));
+  }
+
+  @Test
+  void of_separatorInsideField_differsFromShiftedFields() {
+    QualityCheckDTO nameWithSeparator = check("SELECT 1");
+    nameWithSeparator.setName("a\u0000b");
+    nameWithSeparator.setDescription("c");
+    QualityCheckDTO descriptionWithSeparator = check("SELECT 1");
+    descriptionWithSeparator.setName("a");
+    descriptionWithSeparator.setDescription("b\u0000c");
+
+    assertThat(ManifestFingerprint.of(1L, 2, List.of(nameWithSeparator)))
+        .isNotEqualTo(ManifestFingerprint.of(1L, 2, List.of(descriptionWithSeparator)));
+  }
+
+  @Test
+  void of_queryEmbeddingSerialisedCheck_differsFromTwoChecks() {
+    QualityCheckDTO first = check("SELECT 1");
+    first.setName("A");
+    first.setDescription("D1");
+    QualityCheckDTO second = check("SELECT 2");
+    second.setName("B");
+    second.setDescription("D2");
+    QualityCheckDTO merged =
+        check("SELECT 1\u000010\u000030\u00000.5\u0000\nB\u0000D2\u0000SQL\u0000SELECT 2");
+    merged.setName("A");
+    merged.setDescription("D1");
+
+    assertThat(ManifestFingerprint.of(1L, 2, List.of(merged)))
+        .isNotEqualTo(ManifestFingerprint.of(1L, 2, List.of(first, second)));
+  }
+
   private QualityCheckDTO check(String query) {
     QualityCheckDTO check = new QualityCheckDTO();
     check.setName("Patient Count");

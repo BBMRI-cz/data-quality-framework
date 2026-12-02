@@ -49,12 +49,18 @@ const CHANGES = {
   ],
 };
 
-function mountModal() {
+function mountModal(changes = CHANGES) {
   return mount(ManifestInstallReviewModal, {
     // The modal is teleported to document.body.
     attachTo: document.body,
-    props: { show: true, changes: CHANGES },
+    props: { show: true, changes },
   });
+}
+
+function findCardByText(text) {
+  return Array.from(document.body.querySelectorAll('.check-card')).find((element) =>
+    element.textContent.includes(text)
+  );
 }
 
 function findButtonByText(text) {
@@ -80,22 +86,41 @@ describe('ManifestInstallReviewModal', () => {
   it('shows the warning next to the flagged check', () => {
     mountModal();
 
-    const card = Array.from(document.body.querySelectorAll('.check-card')).find((element) =>
-      element.textContent.includes('Gender Missing')
-    );
-    expect(card.textContent).toContain(PATIENT_ID_WARNING);
+    expect(findCardByText('Gender Missing').textContent).toContain(PATIENT_ID_WARNING);
   });
 
   it('shows the installed and the new query of a changed check side by side', () => {
     mountModal();
 
-    const card = Array.from(document.body.querySelectorAll('.check-card')).find((element) =>
-      element.textContent.includes('Gender Missing')
-    );
-    expect(card.textContent).toContain('Installed query');
-    expect(card.textContent).toContain('New query');
-    expect(card.textContent).toContain('SELECT COUNT(*) FROM person WHERE gender IS NULL');
-    expect(card.textContent).toContain("SELECT COUNT(*) FROM person WHERE person_id = 'P1'");
+    const card = findCardByText('Gender Missing').textContent;
+    expect(card).toContain('Installed query');
+    expect(card).toContain('New query');
+    expect(card).toContain('SELECT COUNT(*) FROM person WHERE gender IS NULL');
+    expect(card).toContain("SELECT COUNT(*) FROM person WHERE person_id = 'P1'");
+  });
+
+  it('lists changed settings and shows an unchanged query once', () => {
+    mountModal({
+      ...CHANGES,
+      checks: [
+        {
+          name: 'Privacy Budget Tweak',
+          type: 'SQL',
+          status: 'CHANGED',
+          installedQuery: 'SELECT COUNT(*) FROM person',
+          query: 'SELECT COUNT(*) FROM person',
+          warnings: [],
+          fieldChanges: [{ field: 'epsilonBudget', installed: '1.0', published: '0.5' }],
+        },
+      ],
+    });
+
+    const card = findCardByText('Privacy Budget Tweak').textContent;
+    expect(card).toContain('Privacy budget (ε)');
+    expect(card).toContain('1.0');
+    expect(card).toContain('0.5');
+    expect(card).toContain('Query (unchanged)');
+    expect(card).not.toContain('New query');
   });
 
   it('emits confirm when the install button is clicked', async () => {

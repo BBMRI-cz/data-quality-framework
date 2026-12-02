@@ -34,6 +34,11 @@ public class ManifestCheckChangeDto {
           "Warnings about constructs in the query that need a closer look; empty when the check is clean")
   private List<String> warnings;
 
+  @Schema(
+      description =
+          "Settings other than the query that differ from the installed check; empty unless the check changed")
+  private List<ManifestFieldChangeDto> fieldChanges = List.of();
+
   /** Default constructor for serialization frameworks. */
   public ManifestCheckChangeDto() {}
 
@@ -83,5 +88,13 @@ public class ManifestCheckChangeDto {
 
   public void setWarnings(List<String> warnings) {
     this.warnings = warnings;
+  }
+
+  public List<ManifestFieldChangeDto> getFieldChanges() {
+    return fieldChanges;
+  }
+
+  public void setFieldChanges(List<ManifestFieldChangeDto> fieldChanges) {
+    this.fieldChanges = fieldChanges;
   }
 }

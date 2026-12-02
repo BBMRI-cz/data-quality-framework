@@ -166,6 +166,31 @@ class AuditAspectTest {
     assertThat(captureRecord().details).isEqualTo("State updated");
   }
 
+  @Test
+  void audit_withDetailsTemplate_interpolatesParametersAndResult() throws Throwable {
+    Method method = TestTarget.class.getDeclaredMethod("withDetailsTemplate", int.class);
+    ProceedingJoinPoint joinPoint = joinPointFor(method, null, 3);
+    when(joinPoint.proceed()).thenReturn(new Installed("Genomic QC", 12L, 2));
+
+    Object result = aspect.audit(joinPoint, method.getAnnotation(Audited.class));
+
+    assertThat(result).isEqualTo(new Installed("Genomic QC", 12L, 2));
+    AuditRecord recorded = captureRecord();
+    assertThat(recorded.action).isEqualTo(AuditAction.MANIFEST_INSTALLED);
+    assertThat(recorded.module).isEqualTo("server");
+    assertThat(recorded.entityId).isEqualTo(12L);
+    assertThat(recorded.details).isEqualTo("Installed 'Genomic QC' version 2 with 3 checks");
+  }
+
+  @Test
+  void audit_withInvalidDetailsTemplate_recordsDetailsAsGiven() throws Throwable {
+    Method method = TestTarget.class.getDeclaredMethod("withInvalidDetailsTemplate");
+
+    aspect.audit(joinPointFor(method, null), method.getAnnotation(Audited.class));
+
+    assertThat(captureRecord().details).isEqualTo("Manifest #{#missing.field}");
+  }
+
   private AuditRecord captureRecord() {
     ArgumentCaptor<AuditRecord> captor = ArgumentCaptor.forClass(AuditRecord.class);
     verify(auditRecorder).record(captor.capture());
@@ -200,6 +225,8 @@ class AuditAspectTest {
     }
   }
 
+  record Installed(String name, Long id, int version) {}
+
   private interface TestTarget {
 
     @Audited(action = AuditAction.QUALITY_CHECK_CREATED, module = "dataquality", entityId = "#id")
@@ -229,5 +256,16 @@ class AuditAspectTest {
 
     @Audited(action = AuditAction.OTHER, details = "State updated", diff = "#target.missing()")
     void withInvalidDiff();
+
+    @Audited(
+        action = AuditAction.MANIFEST_INSTALLED,
+        module = "server",
+        entityId = "#result.id()",
+        details =
+            "Installed '#{#result.name()}' version #{#result.version()}" + " with #{#count} checks")
+    Installed withDetailsTemplate(int count);
+
+    @Audited(action = AuditAction.MANIFEST_INSTALLED, details = "Manifest #{#missing.field}")
+    void withInvalidDetailsTemplate();
   }
 }

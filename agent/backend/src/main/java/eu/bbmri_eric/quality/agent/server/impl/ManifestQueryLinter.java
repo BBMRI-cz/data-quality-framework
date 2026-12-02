@@ -17,11 +17,11 @@ class ManifestQueryLinter {
   private static final int FLAGS = Pattern.CASE_INSENSITIVE | Pattern.DOTALL;
 
   private static final String PATIENT_ID_LITERAL_PATTERN =
-      "\\b(person_id|person_source_value)\\s*(=|<>|!=|\\bin\\s*\\()\\s*'?";
-  private static final String ALPHANUMERIC = "[0-9A-Za-z]";
+      "\\b(person_id|person_source_value)\\s*(=|<>|!=)\\s*('|-?\\d)"
+          + "|\\b(person_id|person_source_value)\\s+in\\s*\\(\\s*('|-?\\d)";
 
   private static final Pattern PATIENT_ID_LITERAL =
-      Pattern.compile(PATIENT_ID_LITERAL_PATTERN + ALPHANUMERIC, FLAGS);
+      Pattern.compile(PATIENT_ID_LITERAL_PATTERN, FLAGS);
   private static final Pattern GENERATE_SERIES =
       Pattern.compile("\\bgenerate_series\\s*\\(", FLAGS);
   private static final Pattern CONDITIONAL_ERROR =

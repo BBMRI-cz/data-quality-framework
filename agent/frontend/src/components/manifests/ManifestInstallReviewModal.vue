@@ -35,7 +35,25 @@
               <i class="bi bi-exclamation-triangle me-1"></i>{{ warning }}
             </div>
           </div>
-          <div v-if="check.status === 'CHANGED'" class="row g-3">
+          <div v-if="fieldChangesOf(check).length > 0" class="mb-2">
+            <table class="table table-sm align-middle mb-0">
+              <thead>
+                <tr>
+                  <th scope="col">Setting</th>
+                  <th scope="col">Installed</th>
+                  <th scope="col">New</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="change in fieldChangesOf(check)" :key="change.field">
+                  <td>{{ settingLabelFor(change.field) }}</td>
+                  <td>{{ valueOrNone(change.installed) }}</td>
+                  <td>{{ valueOrNone(change.published) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div v-if="showsQueryPair(check)" class="row g-3">
             <div class="col-12 col-lg-6">
               <span class="query-label">Installed query</span>
               <CodeViewer :code="check.installedQuery" :language="check.type" />
@@ -87,6 +105,14 @@
     CHANGED: 'text-bg-warning',
     REMOVED: 'text-bg-secondary',
     UNCHANGED: 'text-bg-secondary',
+  };
+
+  const SETTING_LABELS = {
+    type: 'Type',
+    description: 'Description',
+    warningThreshold: 'Warning threshold',
+    errorThreshold: 'Error threshold',
+    epsilonBudget: 'Privacy budget (ε)',
   };
 
   const props = defineProps({
@@ -153,7 +179,26 @@
   }
 
   function queryLabelFor(check) {
-    return check.status === 'REMOVED' ? 'Installed query (will be removed)' : 'Query';
+    if (check.status === 'REMOVED') {
+      return 'Installed query (will be removed)';
+    }
+    return check.status === 'CHANGED' ? 'Query (unchanged)' : 'Query';
+  }
+
+  function showsQueryPair(check) {
+    return check.status === 'CHANGED' && check.installedQuery !== check.query;
+  }
+
+  function fieldChangesOf(check) {
+    return check.fieldChanges || [];
+  }
+
+  function settingLabelFor(field) {
+    return SETTING_LABELS[field] || field;
+  }
+
+  function valueOrNone(value) {
+    return value == null ? '—' : value;
   }
 </script>
 

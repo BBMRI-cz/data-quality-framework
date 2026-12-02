@@ -18,6 +18,7 @@ import eu.bbmri_eric.quality.agent.server.domain.Server;
 import eu.bbmri_eric.quality.agent.server.domain.ServerConnectionStatus;
 import eu.bbmri_eric.quality.agent.server.dto.ManifestCheckChangeStatus;
 import eu.bbmri_eric.quality.agent.server.dto.ManifestDto;
+import eu.bbmri_eric.quality.agent.server.dto.ManifestFieldChangeDto;
 import eu.bbmri_eric.quality.agent.server.dto.ManifestVersionChangesDto;
 import eu.bbmri_eric.quality.agent.server.dto.ManifestVersionRef;
 import jakarta.persistence.EntityNotFoundException;
@@ -90,6 +91,59 @@ class ManifestReviewServiceImplTest {
         .singleElement()
         .extracting(change -> change.getStatus())
         .isEqualTo(ManifestCheckChangeStatus.UNCHANGED);
+    assertThat(result.getChecks().getFirst().getFieldChanges()).isEmpty();
+  }
+
+  @Test
+  void reviewVersion_locallyEditedThreshold_changedWithFieldChange() {
+    QualityCheckDTO installed = remoteCheck("Patient Count", "SELECT COUNT(*) FROM person");
+    installed.setWarningThreshold(20);
+    install(List.of(installed));
+
+    ManifestVersionChangesDto result = review();
+
+    assertThat(result.isUpToDate()).isFalse();
+    assertThat(result.getChecks())
+        .singleElement()
+        .extracting(change -> change.getStatus())
+        .isEqualTo(ManifestCheckChangeStatus.CHANGED);
+    assertThat(fieldChangesOf(result))
+        .singleElement()
+        .extracting(ManifestFieldChangeDto::getInstalled)
+        .isEqualTo("20");
+    assertThat(fieldChangesOf(result))
+        .singleElement()
+        .extracting(ManifestFieldChangeDto::getPublished)
+        .isEqualTo("10");
+    assertThat(fieldChangesOf(result))
+        .singleElement()
+        .extracting(ManifestFieldChangeDto::getField)
+        .isEqualTo("warningThreshold");
+  }
+
+  @Test
+  void reviewVersion_changedEpsilonBudget_changedWithEpsilonFieldChange() {
+    QualityCheckDTO installed = remoteCheck("Patient Count", "SELECT COUNT(*) FROM person");
+    installed.setEpsilonBudget(1.0);
+    install(List.of(installed));
+
+    ManifestVersionChangesDto result = review();
+
+    assertThat(result.isUpToDate()).isFalse();
+    assertThat(result.getChecks().getFirst().getStatus())
+        .isEqualTo(ManifestCheckChangeStatus.CHANGED);
+    assertThat(fieldChangesOf(result))
+        .singleElement()
+        .extracting(ManifestFieldChangeDto::getField)
+        .isEqualTo("epsilonBudget");
+    assertThat(fieldChangesOf(result))
+        .singleElement()
+        .extracting(ManifestFieldChangeDto::getInstalled)
+        .isEqualTo("1.0");
+    assertThat(fieldChangesOf(result))
+        .singleElement()
+        .extracting(ManifestFieldChangeDto::getPublished)
+        .isNull();
   }
 
   @Test
@@ -154,6 +208,10 @@ class ManifestReviewServiceImplTest {
 
   private ManifestVersionChangesDto review() {
     return reviewService.reviewVersion(ref(2));
+  }
+
+  private List<ManifestFieldChangeDto> fieldChangesOf(ManifestVersionChangesDto result) {
+    return result.getChecks().getFirst().getFieldChanges();
   }
 
   private ManifestVersionRef ref(int version) {

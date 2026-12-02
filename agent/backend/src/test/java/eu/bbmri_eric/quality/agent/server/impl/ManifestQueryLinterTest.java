@@ -14,13 +14,26 @@ class ManifestQueryLinterTest {
   void lint_flagsPatientIdLiteral() {
     assertThat(lint("SELECT * FROM person WHERE person_id = '12345'"))
         .anyMatch(warning -> warning.contains("patient identifier"));
+    assertThat(lint("SELECT * FROM person WHERE person_source_value = 'abc'"))
+        .anyMatch(warning -> warning.contains("patient identifier"));
   }
 
   @Test
   void lint_flagsUnquotedNumericPatientIdAndInList() {
-    assertThat(lint("SELECT * FROM person WHERE person_id = 12345")).isNotEmpty();
+    assertThat(lint("SELECT * FROM person WHERE person_id = 123")).isNotEmpty();
     assertThat(lint("SELECT * FROM person WHERE person_source_value IN ('P1', 'P2')")).isNotEmpty();
+    assertThat(lint("SELECT * FROM person WHERE person_id IN (1, 2)")).isNotEmpty();
     assertThat(lint("SELECT * FROM person WHERE person_id <> 7")).isNotEmpty();
+    assertThat(lint("SELECT * FROM person WHERE p.person_id <> 5")).isNotEmpty();
+  }
+
+  @Test
+  void lint_comparesPatientIdWithColumn_hasNoPatientIdWarning() {
+    assertThat(
+            lint(
+                "SELECT COUNT(*) FROM observation o JOIN person p ON p.person_id = o.person_id"
+                    + " WHERE person_id IN (SELECT person_id FROM visit)"))
+        .isEmpty();
   }
 
   @Test

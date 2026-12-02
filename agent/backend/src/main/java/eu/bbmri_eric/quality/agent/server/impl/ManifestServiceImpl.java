@@ -1,7 +1,7 @@
 package eu.bbmri_eric.quality.agent.server.impl;
 
-import eu.bbmri_eric.quality.agent.common.EventPublisher;
-import eu.bbmri_eric.quality.agent.common.event.ManifestInstalledEvent;
+import eu.bbmri_eric.quality.agent.audit.AuditAction;
+import eu.bbmri_eric.quality.agent.audit.Audited;
 import eu.bbmri_eric.quality.agent.dataquality.QualityCheckService;
 import eu.bbmri_eric.quality.agent.dataquality.dto.QualityCheckCreateDTO;
 import eu.bbmri_eric.quality.agent.dataquality.dto.QualityCheckDTO;
@@ -28,17 +28,14 @@ class ManifestServiceImpl implements ManifestService {
   private final ManifestVersionFetcher fetcher;
   private final ManifestRepository manifestRepository;
   private final QualityCheckService qualityCheckService;
-  private final EventPublisher eventPublisher;
 
   ManifestServiceImpl(
       ManifestVersionFetcher fetcher,
       ManifestRepository manifestRepository,
-      QualityCheckService qualityCheckService,
-      EventPublisher eventPublisher) {
+      QualityCheckService qualityCheckService) {
     this.fetcher = fetcher;
     this.manifestRepository = manifestRepository;
     this.qualityCheckService = qualityCheckService;
-    this.eventPublisher = eventPublisher;
   }
 
   @Override
@@ -61,6 +58,14 @@ class ManifestServiceImpl implements ManifestService {
 
   @Override
   @Transactional
+  @Audited(
+      action = AuditAction.MANIFEST_INSTALLED,
+      module = "server",
+      entityId = "#result.remoteId",
+      details =
+          "Installed manifest '#{#result.name}' (id #{#result.remoteId}) version"
+              + " #{#result.installedVersion} with #{#result.installedChecks} quality checks;"
+              + " reviewed fingerprint #{#fingerprint.substring(0, 12)}")
   public ManifestDownloadDto downloadManifest(ManifestVersionRef ref, String fingerprint) {
     FetchedManifestVersion fetched = fetcher.fetch(ref);
     if (!fetched.fingerprint().equals(fingerprint)) {
@@ -73,7 +78,6 @@ class ManifestServiceImpl implements ManifestService {
         ref.version(),
         ref.serverId(),
         fetched.checks().size());
-    eventPublisher.publishEvent(toInstalledEvent(ref, installed, fetched));
     return new ManifestDownloadDto(
         installed.getId(),
         installed.getRemoteId(),
@@ -93,17 +97,6 @@ class ManifestServiceImpl implements ManifestService {
     manifest.setInstalledVersion(ref.version());
     replaceInstalledChecks(manifest, fetched.checks());
     return manifestRepository.save(manifest);
-  }
-
-  private ManifestInstalledEvent toInstalledEvent(
-      ManifestVersionRef ref, Manifest manifest, FetchedManifestVersion fetched) {
-    return new ManifestInstalledEvent(
-        fetched.server().getName(),
-        manifest.getName(),
-        manifest.getRemoteId(),
-        ref.version(),
-        fetched.checks().size(),
-        fetched.fingerprint());
   }
 
   /**

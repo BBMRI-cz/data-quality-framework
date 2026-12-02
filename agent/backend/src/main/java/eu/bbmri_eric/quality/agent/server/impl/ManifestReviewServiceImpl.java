@@ -6,6 +6,7 @@ import eu.bbmri_eric.quality.agent.server.ManifestReviewService;
 import eu.bbmri_eric.quality.agent.server.domain.Manifest;
 import eu.bbmri_eric.quality.agent.server.dto.ManifestCheckChangeDto;
 import eu.bbmri_eric.quality.agent.server.dto.ManifestCheckChangeStatus;
+import eu.bbmri_eric.quality.agent.server.dto.ManifestFieldChangeDto;
 import eu.bbmri_eric.quality.agent.server.dto.ManifestVersionChangesDto;
 import eu.bbmri_eric.quality.agent.server.dto.ManifestVersionRef;
 import java.util.ArrayList;
@@ -25,16 +26,19 @@ class ManifestReviewServiceImpl implements ManifestReviewService {
   private final ManifestRepository manifestRepository;
   private final QualityCheckService qualityCheckService;
   private final ManifestQueryLinter linter;
+  private final ManifestFieldComparator fieldComparator;
 
   ManifestReviewServiceImpl(
       ManifestVersionFetcher fetcher,
       ManifestRepository manifestRepository,
       QualityCheckService qualityCheckService,
-      ManifestQueryLinter linter) {
+      ManifestQueryLinter linter,
+      ManifestFieldComparator fieldComparator) {
     this.fetcher = fetcher;
     this.manifestRepository = manifestRepository;
     this.qualityCheckService = qualityCheckService;
     this.linter = linter;
+    this.fieldComparator = fieldComparator;
   }
 
   @Override
@@ -121,16 +125,18 @@ class ManifestReviewServiceImpl implements ManifestReviewService {
       return change;
     }
     change.setInstalledQuery(previous.get().getQuery());
+    List<ManifestFieldChangeDto> fieldChanges = fieldComparator.compare(previous.get(), check);
+    change.setFieldChanges(fieldChanges);
     change.setStatus(
-        isSameCheck(check, previous.get())
+        isSameCheck(check, previous.get(), fieldChanges)
             ? ManifestCheckChangeStatus.UNCHANGED
             : ManifestCheckChangeStatus.CHANGED);
     return change;
   }
 
-  private boolean isSameCheck(QualityCheckDTO check, QualityCheckDTO installed) {
-    return Objects.equals(check.getQuery(), installed.getQuery())
-        && Objects.equals(check.getType(), installed.getType());
+  private boolean isSameCheck(
+      QualityCheckDTO check, QualityCheckDTO installed, List<ManifestFieldChangeDto> fieldChanges) {
+    return Objects.equals(check.getQuery(), installed.getQuery()) && fieldChanges.isEmpty();
   }
 
   private ManifestCheckChangeDto toRemovedChange(QualityCheckDTO installed) {

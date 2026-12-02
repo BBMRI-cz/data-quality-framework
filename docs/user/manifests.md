@@ -40,7 +40,8 @@ change:
 1. The agent verifies the version's signature against the public key you configured.
 2. A review window lists every check that would be **added**, **changed** or **removed** compared with what is
    installed from this manifest now, with the full queries. For a changed check you see the installed query and
-   the new one side by side.
+   the new one side by side. Changed settings, such as thresholds or the privacy budget, are listed with the
+   installed and the new value.
 3. Checks whose query deserves a closer look are marked with a warning, for example a query that compares a patient
    identifier with a fixed value. Warnings do not block the install; you decide.
 4. Click **Install v\<n\>** to install exactly the checks you reviewed. Nothing is installed or run before that.
