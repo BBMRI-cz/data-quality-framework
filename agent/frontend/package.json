@@ -41,7 +41,7 @@
     "eslint-plugin-vue": "^10.9.0",
     "jsdom": "^31.0.1",
     "prettier": "^3.8.3",
-    "vite": "^8.1.4",
+    "vite": "^8.4.1",
     "vitest": "^5.1.1"
   }
 }
