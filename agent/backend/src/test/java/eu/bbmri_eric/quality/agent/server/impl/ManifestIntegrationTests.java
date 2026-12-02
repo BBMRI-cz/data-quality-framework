@@ -11,6 +11,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import eu.bbmri_eric.quality.agent.audit.AuditAction;
+import eu.bbmri_eric.quality.agent.audit.AuditService;
+import eu.bbmri_eric.quality.agent.audit.dto.AuditLogDTO;
+import eu.bbmri_eric.quality.agent.audit.dto.AuditLogFilterDTO;
+import eu.bbmri_eric.quality.agent.common.dto.PageResponse;
 import eu.bbmri_eric.quality.agent.dataquality.QualityCheckService;
 import eu.bbmri_eric.quality.agent.dataquality.QualityCheckType;
 import eu.bbmri_eric.quality.agent.dataquality.dto.QualityCheckCreateDTO;
@@ -29,9 +34,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithUserDetails;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -50,6 +57,8 @@ class ManifestIntegrationTests {
   @Autowired private ServerRepository serverRepository;
 
   @Autowired private ManifestRepository manifestRepository;
+
+  @Autowired private AuditService auditService;
 
   @MockitoBean private CentralServerClientFactory clientFactory;
 
@@ -202,7 +211,7 @@ class ManifestIntegrationTests {
             });
 
     mockMvc
-        .perform(post(API_SERVERS_MANIFESTS.formatted(server.getId()) + "/1/versions/2/download"))
+        .perform(download(ManifestFingerprint.of(1L, 2, List.of(check))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.remoteId").value(1))
         .andExpect(jsonPath("$.name").value("Core checks"))
@@ -220,9 +229,7 @@ class ManifestIntegrationTests {
     version.setSignature(TestManifestSigner.sign("{\"manifest_id\":999}"));
     when(client.getManifest(1L)).thenReturn(new ManifestDto(1L, "Core checks", List.of(version)));
 
-    mockMvc
-        .perform(post(API_SERVERS_MANIFESTS.formatted(server.getId()) + "/1/versions/2/download"))
-        .andExpect(status().isBadGateway());
+    mockMvc.perform(download(ANY_FINGERPRINT)).andExpect(status().isBadGateway());
 
     assertThat(manifestRepository.count()).isZero();
   }
@@ -235,11 +242,21 @@ class ManifestIntegrationTests {
     untyped.setName("Legacy Check");
     when(client.getManifestVersionQualityChecks(1L, 42L)).thenReturn(List.of(untyped));
 
-    mockMvc
-        .perform(post(API_SERVERS_MANIFESTS.formatted(server.getId()) + "/1/versions/2/download"))
-        .andExpect(status().isBadGateway());
+    mockMvc.perform(download(ANY_FINGERPRINT)).andExpect(status().isBadGateway());
 
     assertThat(manifestRepository.count()).isZero();
+  }
+
+  private static final String ANY_FINGERPRINT = "f".repeat(64);
+
+  private String body(String fingerprint) {
+    return "{\"fingerprint\":\"%s\"}".formatted(fingerprint);
+  }
+
+  private MockHttpServletRequestBuilder download(String fingerprint) {
+    return post(API_SERVERS_MANIFESTS.formatted(server.getId()) + "/1/versions/2/download")
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(body(fingerprint));
   }
 
   private void stubSignedServerAndManifest() {
@@ -254,14 +271,136 @@ class ManifestIntegrationTests {
   @WithUserDetails("admin")
   void downloadManifest_unknownServer_returnsNotFound() throws Exception {
     mockMvc
-        .perform(post(API_SERVERS_MANIFESTS.formatted("does-not-exist") + "/1/versions/2/download"))
+        .perform(
+            post(API_SERVERS_MANIFESTS.formatted("does-not-exist") + "/1/versions/2/download")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(ANY_FINGERPRINT)))
         .andExpect(status().isNotFound());
   }
 
   @Test
-  void downloadManifest_unauthenticated_returnsUnauthorized() throws Exception {
+  @WithUserDetails("admin")
+  void downloadManifest_fingerprintMismatch_returnsConflict() throws Exception {
+    stubSignedServerAndManifest();
+    when(client.getManifestVersionQualityChecks(1L, 42L))
+        .thenReturn(List.of(publishedCheck("Patient Count")));
+
     mockMvc
-        .perform(post(API_SERVERS_MANIFESTS.formatted(server.getId()) + "/1/versions/2/download"))
+        .perform(download(ANY_FINGERPRINT))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.title").value("Manifest Changed Since Review"));
+
+    assertThat(manifestRepository.count()).isZero();
+  }
+
+  @Test
+  @WithUserDetails("admin")
+  void downloadManifest_missingFingerprint_returnsBadRequest() throws Exception {
+    stubSignedServerAndManifest();
+
+    mockMvc
+        .perform(
+            post(API_SERVERS_MANIFESTS.formatted(server.getId()) + "/1/versions/2/download")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  @WithUserDetails("admin")
+  void reviewChanges_returnsDiffWarningsAndFingerprint() throws Exception {
+    stubSignedServerAndManifest();
+    QualityCheckDTO risky = publishedCheck("Patient Count");
+    risky.setQuery("SELECT COUNT(*) FROM person WHERE person_id = 'P1'");
+    when(client.getManifestVersionQualityChecks(1L, 42L)).thenReturn(List.of(risky));
+
+    mockMvc
+        .perform(get(API_SERVERS_MANIFESTS.formatted(server.getId()) + "/1/versions/2/changes"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.remoteId").value(1))
+        .andExpect(jsonPath("$.version").value(2))
+        .andExpect(jsonPath("$.upToDate").value(false))
+        .andExpect(jsonPath("$.fingerprint").value(ManifestFingerprint.of(1L, 2, List.of(risky))))
+        .andExpect(jsonPath("$.checks[0].name").value("Patient Count"))
+        .andExpect(jsonPath("$.checks[0].status").value("ADDED"))
+        .andExpect(jsonPath("$.checks[0].warnings[0]").exists());
+  }
+
+  @Test
+  @WithUserDetails("admin")
+  void downloadManifest_withReviewedFingerprint_recordsManifestInstalledAuditEntry()
+      throws Exception {
+    stubSignedServerAndManifest();
+    when(client.getManifestVersionQualityChecks(1L, 42L))
+        .thenReturn(List.of(publishedCheck("Patient Count")));
+    when(qualityCheckService.create(any(QualityCheckCreateDTO.class)))
+        .thenAnswer(
+            invocation -> {
+              QualityCheckDTO created = new QualityCheckDTO();
+              created.setId(100L);
+              created.setName(invocation.getArgument(0, QualityCheckCreateDTO.class).getName());
+              return created;
+            });
+
+    String fingerprint =
+        objectMapper
+            .readTree(
+                mockMvc
+                    .perform(
+                        get(
+                            API_SERVERS_MANIFESTS.formatted(server.getId())
+                                + "/1/versions/2/changes"))
+                    .andExpect(status().isOk())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString())
+            .get("fingerprint")
+            .asString();
+
+    mockMvc.perform(download(fingerprint)).andExpect(status().isOk());
+
+    AuditLogFilterDTO filter = new AuditLogFilterDTO();
+    filter.setAction(AuditAction.MANIFEST_INSTALLED);
+    PageResponse<AuditLogDTO> entries = auditService.findAll(filter);
+    assertThat(entries.getContent())
+        .singleElement()
+        .satisfies(
+            entry -> {
+              assertThat(entry.getActor()).isEqualTo("admin");
+              assertThat(entry.getModule()).isEqualTo("server");
+              assertThat(entry.getDetails()).contains("version 2");
+            });
+  }
+
+  @Test
+  @WithUserDetails("admin")
+  void reviewChanges_unknownServer_returnsNotFound() throws Exception {
+    mockMvc
+        .perform(get(API_SERVERS_MANIFESTS.formatted("does-not-exist") + "/1/versions/2/changes"))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void reviewChanges_unauthenticated_returnsUnauthorized() throws Exception {
+    mockMvc
+        .perform(get(API_SERVERS_MANIFESTS.formatted(server.getId()) + "/1/versions/2/changes"))
         .andExpect(status().isUnauthorized());
+  }
+
+  private QualityCheckDTO publishedCheck(String name) {
+    QualityCheckDTO check = new QualityCheckDTO();
+    check.setId(7L);
+    check.setName(name);
+    check.setDescription("Counts patients");
+    check.setQuery("SELECT COUNT(*) FROM patients");
+    check.setType(QualityCheckType.SQL);
+    check.setWarningThreshold(10);
+    check.setErrorThreshold(30);
+    return check;
+  }
+
+  @Test
+  void downloadManifest_unauthenticated_returnsUnauthorized() throws Exception {
+    mockMvc.perform(download(ANY_FINGERPRINT)).andExpect(status().isUnauthorized());
   }
 }

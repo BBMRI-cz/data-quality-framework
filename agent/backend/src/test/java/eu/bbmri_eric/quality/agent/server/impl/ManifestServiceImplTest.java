@@ -17,6 +17,7 @@ import eu.bbmri_eric.quality.agent.dataquality.dto.QualityCheckCreateDTO;
 import eu.bbmri_eric.quality.agent.dataquality.dto.QualityCheckDTO;
 import eu.bbmri_eric.quality.agent.server.CentralServerClient;
 import eu.bbmri_eric.quality.agent.server.CentralServerClientFactory;
+import eu.bbmri_eric.quality.agent.server.ManifestChangedException;
 import eu.bbmri_eric.quality.agent.server.ManifestService;
 import eu.bbmri_eric.quality.agent.server.ServerCommunicationException;
 import eu.bbmri_eric.quality.agent.server.domain.Manifest;
@@ -25,6 +26,7 @@ import eu.bbmri_eric.quality.agent.server.domain.ServerConnectionStatus;
 import eu.bbmri_eric.quality.agent.server.dto.ManifestDownloadDto;
 import eu.bbmri_eric.quality.agent.server.dto.ManifestDto;
 import eu.bbmri_eric.quality.agent.server.dto.ManifestVersionDto;
+import eu.bbmri_eric.quality.agent.server.dto.ManifestVersionRef;
 import jakarta.persistence.EntityNotFoundException;
 import java.time.Instant;
 import java.util.List;
@@ -148,7 +150,8 @@ class ManifestServiceImplTest {
               return created;
             });
 
-    ManifestDownloadDto result = manifestService.downloadManifest(server.getId(), 1L, 2);
+    ManifestDownloadDto result =
+        manifestService.downloadManifest(ref(2), fingerprintOf(List.of(remoteCheck)));
 
     assertThat(result.getRemoteId()).isEqualTo(1L);
     assertThat(result.getName()).isEqualTo("Core checks");
@@ -169,7 +172,7 @@ class ManifestServiceImplTest {
     existing.addQualityCheckId(55L);
     manifestRepository.save(existing);
 
-    ManifestDownloadDto result = manifestService.downloadManifest(server.getId(), 1L, 2);
+    ManifestDownloadDto result = manifestService.downloadManifest(ref(2), fingerprintOf(List.of()));
 
     assertThat(result.getId()).isEqualTo(existing.getId());
     assertThat(result.getName()).isEqualTo("Core checks");
@@ -195,8 +198,9 @@ class ManifestServiceImplTest {
               return created;
             });
 
-    manifestService.downloadManifest(server.getId(), 1L, 2);
-    manifestService.downloadManifest(server.getId(), 1L, 2);
+    String fingerprint = fingerprintOf(List.of(remoteCheck("Patient Count")));
+    manifestService.downloadManifest(ref(2), fingerprint);
+    manifestService.downloadManifest(ref(2), fingerprint);
 
     Manifest persisted =
         manifestRepository.findByServerIdAndRemoteId(server.getId(), 1L).orElseThrow();
@@ -216,7 +220,7 @@ class ManifestServiceImplTest {
     existing.addQualityCheckId(55L);
     manifestRepository.save(existing);
 
-    ManifestDownloadDto result = manifestService.downloadManifest(server.getId(), 1L, 2);
+    ManifestDownloadDto result = manifestService.downloadManifest(ref(2), fingerprintOf(List.of()));
 
     assertThat(result.getInstalledVersion()).isEqualTo(2);
     Manifest persisted = manifestRepository.findById(existing.getId()).orElseThrow();
@@ -230,7 +234,7 @@ class ManifestServiceImplTest {
     untyped.setType(null);
     when(client.getManifestVersionQualityChecks(1L, 42L)).thenReturn(List.of(untyped));
 
-    assertThatThrownBy(() -> manifestService.downloadManifest(server.getId(), 1L, 2))
+    assertThatThrownBy(() -> manifestService.downloadManifest(ref(2), ANY_FINGERPRINT))
         .isInstanceOf(ServerCommunicationException.class)
         .hasMessageContaining("unsupported query type");
     assertThat(manifestRepository.count()).isZero();
@@ -242,7 +246,7 @@ class ManifestServiceImplTest {
         new ManifestVersionDto(42L, 2, Instant.parse("2026-08-13T10:00:00Z"), null, null, null);
     when(client.getManifest(1L)).thenReturn(new ManifestDto(1L, "Core checks", List.of(unsigned)));
 
-    assertThatThrownBy(() -> manifestService.downloadManifest(server.getId(), 1L, 2))
+    assertThatThrownBy(() -> manifestService.downloadManifest(ref(2), ANY_FINGERPRINT))
         .isInstanceOf(ServerCommunicationException.class);
     assertThat(manifestRepository.count()).isZero();
   }
@@ -253,7 +257,7 @@ class ManifestServiceImplTest {
     version.setSignature(TestManifestSigner.sign("{\"manifest_id\":999}"));
     when(client.getManifest(1L)).thenReturn(new ManifestDto(1L, "Core checks", List.of(version)));
 
-    assertThatThrownBy(() -> manifestService.downloadManifest(server.getId(), 1L, 2))
+    assertThatThrownBy(() -> manifestService.downloadManifest(ref(2), ANY_FINGERPRINT))
         .isInstanceOf(ServerCommunicationException.class)
         .hasMessageContaining("invalid signature");
     assertThat(manifestRepository.count()).isZero();
@@ -275,7 +279,10 @@ class ManifestServiceImplTest {
         .thenReturn(client);
     stubRemoteManifestWithVersion();
 
-    assertThatThrownBy(() -> manifestService.downloadManifest(keyless.getId(), 1L, 2))
+    assertThatThrownBy(
+            () ->
+                manifestService.downloadManifest(
+                    new ManifestVersionRef(keyless.getId(), 1L, 2), ANY_FINGERPRINT))
         .isInstanceOf(ServerCommunicationException.class)
         .hasMessageContaining("no public key");
     assertThat(manifestRepository.count()).isZero();
@@ -285,14 +292,40 @@ class ManifestServiceImplTest {
   void downloadManifest_unknownVersion_throwsEntityNotFound() {
     stubRemoteManifestWithVersion();
 
-    assertThatThrownBy(() -> manifestService.downloadManifest(server.getId(), 1L, 99))
+    assertThatThrownBy(() -> manifestService.downloadManifest(ref(99), ANY_FINGERPRINT))
         .isInstanceOf(EntityNotFoundException.class);
   }
 
   @Test
   void downloadManifest_unknownServer_throwsEntityNotFound() {
-    assertThatThrownBy(() -> manifestService.downloadManifest("does-not-exist", 1L, 2))
+    assertThatThrownBy(
+            () ->
+                manifestService.downloadManifest(
+                    new ManifestVersionRef("does-not-exist", 1L, 2), ANY_FINGERPRINT))
         .isInstanceOf(EntityNotFoundException.class);
+  }
+
+  private static final String ANY_FINGERPRINT = "00000000000000000000000000000000";
+
+  private ManifestVersionRef ref(int version) {
+    return new ManifestVersionRef(server.getId(), 1L, version);
+  }
+
+  private String fingerprintOf(List<QualityCheckDTO> checks) {
+    return ManifestFingerprint.of(1L, 2, checks);
+  }
+
+  @Test
+  void downloadManifest_fingerprintMismatch_throwsManifestChanged() {
+    stubRemoteManifestWithVersion();
+    when(client.getManifestVersionQualityChecks(1L, 42L))
+        .thenReturn(List.of(remoteCheck("Patient Count")));
+
+    assertThatThrownBy(() -> manifestService.downloadManifest(ref(2), ANY_FINGERPRINT))
+        .isInstanceOf(ManifestChangedException.class)
+        .hasMessageContaining("changed on the server after you reviewed it");
+    assertThat(manifestRepository.count()).isZero();
+    verify(qualityCheckService, never()).create(any());
   }
 
   private void stubRemoteManifestWithVersion() {

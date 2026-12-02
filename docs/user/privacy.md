@@ -118,7 +118,8 @@ biobank data needs some practical compromises to stay useful. These are the ones
   each at most once.
 - **The checks themselves must be trustworthy.** Noise protects the result of a check, not its intent. A check written
   to single out one person (for example "count all patients if patient X has diagnosis Y") can defeat the protection.
-  Install checks only from sources you trust, and review your own.
+  The agent therefore shows you every query a manifest adds or changes before installing it; read them, and review
+  your own checks too.
 - **Small sites get less useful results.** The noise has the same size everywhere, so it matters more when counts are
   small. If the noisy patient total itself is below the threshold, every check in that report is shown as 0. Read
   that as "too small to report", not as "no problems found".

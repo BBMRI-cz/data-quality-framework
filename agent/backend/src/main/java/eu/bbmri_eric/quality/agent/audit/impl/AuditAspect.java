@@ -13,6 +13,8 @@ import org.aspectj.lang.reflect.MethodSignature;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.expression.ExpressionParser;
+import org.springframework.expression.ParserContext;
+import org.springframework.expression.common.TemplateParserContext;
 import org.springframework.expression.spel.standard.SpelExpressionParser;
 import org.springframework.expression.spel.support.StandardEvaluationContext;
 import org.springframework.stereotype.Component;
@@ -29,6 +31,8 @@ class AuditAspect {
 
   private static final Logger log = LoggerFactory.getLogger(AuditAspect.class);
   private static final TypeReference<Map<String, Object>> SNAPSHOT_TYPE = new TypeReference<>() {};
+  private static final String TEMPLATE_PREFIX = "#{";
+  private static final ParserContext TEMPLATE_PARSER_CONTEXT = new TemplateParserContext();
 
   private final AuditRecorder auditRecorder;
   private final CurrentUser currentUser;
@@ -43,13 +47,15 @@ class AuditAspect {
 
   @Around("@annotation(audited)")
   Object audit(ProceedingJoinPoint joinPoint, Audited audited) throws Throwable {
-    StandardEvaluationContext context =
-        audited.entityId().isBlank() && audited.diff().isBlank() ? null : createContext(joinPoint);
+    StandardEvaluationContext context = createContextIfNeeded(joinPoint, audited);
     Map<String, Object> before = snapshot(audited.diff(), context);
 
     Object result = joinPoint.proceed();
+    if (context != null) {
+      context.setVariable("result", result);
+    }
 
-    String details = audited.details().isBlank() ? null : audited.details();
+    String details = resolveDetails(audited.details(), context);
     if (before != null) {
       Map<String, Object> after = snapshot(audited.diff(), context);
       if (after != null) {
@@ -60,9 +66,6 @@ class AuditAspect {
         details = details == null ? changes : details + ": " + changes;
       }
     }
-    if (context != null) {
-      context.setVariable("result", result);
-    }
     auditRecorder.record(
         AuditRecord.of(audited.action())
             .actor(currentUser.getUsername().orElse(null), currentUser.getUserId().orElse(null))
@@ -71,6 +74,18 @@ class AuditAspect {
             .details(details)
             .build());
     return result;
+  }
+
+  /**
+   * Prepares the expression variables, or returns {@code null} when the annotation references none.
+   */
+  private static StandardEvaluationContext createContextIfNeeded(
+      ProceedingJoinPoint joinPoint, Audited audited) {
+    boolean usesExpressions =
+        !audited.entityId().isBlank()
+            || !audited.diff().isBlank()
+            || audited.details().contains(TEMPLATE_PREFIX);
+    return usesExpressions ? createContext(joinPoint) : null;
   }
 
   private static StandardEvaluationContext createContext(JoinPoint joinPoint) {
@@ -83,6 +98,29 @@ class AuditAspect {
       context.setVariable(parameters[i].getName(), args[i]);
     }
     return context;
+  }
+
+  /**
+   * Resolves the details of an entry, replacing {@code #{...}} placeholders with values taken from
+   * the method's parameters and its return value.
+   *
+   * @return the details, or {@code null} if the annotation gives none
+   */
+  private String resolveDetails(String details, StandardEvaluationContext context) {
+    if (details.isBlank()) {
+      return null;
+    }
+    if (!details.contains(TEMPLATE_PREFIX)) {
+      return details;
+    }
+    try {
+      return expressionParser
+          .parseExpression(details, TEMPLATE_PARSER_CONTEXT)
+          .getValue(context, String.class);
+    } catch (RuntimeException ex) {
+      log.warn("Cannot evaluate audit details expression '{}': {}", details, ex.getMessage());
+      return details;
+    }
   }
 
   /**
