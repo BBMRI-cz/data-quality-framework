@@ -2,6 +2,7 @@ package eu.bbmri_eric.quality.agent.config;
 
 import java.io.IOException;
 import java.net.HttpURLConnection;
+import java.net.URI;
 import java.net.URL;
 import java.sql.Connection;
 import java.time.Duration;
@@ -25,6 +26,8 @@ class StartupMessagePrinter implements ApplicationListener<ApplicationReadyEvent
   public static final String STATUS_OK = "OK";
   public static final String STATUS_FAILED = "FAILED";
   private static final int LABEL_WIDTH = 21;
+  private static final int REQUEST_TIMEOUT_MILLIS = 2000;
+  private static final String HEALTH_ENDPOINT = "/api/health";
 
   private final Environment environment;
   private final BuildProperties buildProperties;
@@ -92,15 +95,35 @@ class StartupMessagePrinter implements ApplicationListener<ApplicationReadyEvent
     }
   }
 
-  private String apiStatus() {
-    try {
-      URL url = new URL("http://localhost:8081/api/health");
-      HttpURLConnection con = (HttpURLConnection) url.openConnection();
-      con.setRequestMethod("GET");
-      return con.getResponseCode() == 200 ? STATUS_OK : STATUS_FAILED;
-    } catch (IOException e) {
+  String apiStatus() {
+    String port = environment.getProperty("local.server.port");
+    if (port == null) {
       return STATUS_FAILED;
     }
+    HttpURLConnection connection = null;
+    try {
+      connection = openHealthConnection(port);
+      int responseCode = connection.getResponseCode();
+      return responseCode == HttpURLConnection.HTTP_OK
+              || responseCode == HttpURLConnection.HTTP_UNAVAILABLE
+          ? STATUS_OK
+          : STATUS_FAILED;
+    } catch (IOException e) {
+      return STATUS_FAILED;
+    } finally {
+      if (connection != null) {
+        connection.disconnect();
+      }
+    }
+  }
+
+  private HttpURLConnection openHealthConnection(String port) throws IOException {
+    URL url = URI.create("http://localhost:" + port + HEALTH_ENDPOINT).toURL();
+    HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+    connection.setRequestMethod("GET");
+    connection.setConnectTimeout(REQUEST_TIMEOUT_MILLIS);
+    connection.setReadTimeout(REQUEST_TIMEOUT_MILLIS);
+    return connection;
   }
 
   private String uiStatus() {
