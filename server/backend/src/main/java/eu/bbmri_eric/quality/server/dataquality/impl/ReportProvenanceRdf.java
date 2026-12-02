@@ -58,7 +58,7 @@ final class ReportProvenanceRdf {
               ReportPrivacy::getCheckResultsEpsilon),
           new PrivacyParameter(
               "entityTotalEpsilon",
-              "Epsilon spent per released entity total.",
+              "Configured epsilon allocation per entity total, not actual release expenditure.",
               XSDDatatype.XSDdouble,
               ReportPrivacy::getEntityTotalEpsilon),
           new PrivacyParameter(
