@@ -30,4 +30,39 @@ class SpaConfigBasePathValidationTest {
     assertThatThrownBy(() -> SpaConfig.normalizeBasePath("dq-agent"))
         .isInstanceOf(IllegalArgumentException.class);
   }
+
+  @Test
+  void normalizeBasePath_dotSegments_throwsIllegalArgumentException() {
+    assertThatThrownBy(() -> SpaConfig.normalizeBasePath("/."))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> SpaConfig.normalizeBasePath("/.."))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> SpaConfig.normalizeBasePath("/../dq-agent"))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> SpaConfig.normalizeBasePath("/./dq-agent"))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> SpaConfig.normalizeBasePath("/bridge/../dq-agent"))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> SpaConfig.normalizeBasePath("/bridge/./dq-agent"))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> SpaConfig.normalizeBasePath("/a/./../b"))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> SpaConfig.normalizeBasePath("/dq-agent/."))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> SpaConfig.normalizeBasePath("/dq-agent/.."))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> SpaConfig.normalizeBasePath("/dq-agent/../.."))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> SpaConfig.normalizeBasePath("/a/../"))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void normalizeBasePath_dottedNames_stillAllowed() {
+    assertThat(SpaConfig.normalizeBasePath("/dq.agent")).isEqualTo("/dq.agent");
+    assertThat(SpaConfig.normalizeBasePath("/v1.2/release")).isEqualTo("/v1.2/release");
+    assertThat(SpaConfig.normalizeBasePath("/a.b.c")).isEqualTo("/a.b.c");
+    assertThat(SpaConfig.normalizeBasePath("/..hidden")).isEqualTo("/..hidden");
+    assertThat(SpaConfig.normalizeBasePath("/a...b")).isEqualTo("/a...b");
+  }
 }
