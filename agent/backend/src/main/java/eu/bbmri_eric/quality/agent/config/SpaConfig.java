@@ -26,7 +26,7 @@ class SpaConfig implements WebMvcConfigurer {
   private static final String STATIC_RESOURCE_LOCATION = "classpath:/static/";
   private static final String INDEX_HTML_PATH = "/static/index.html";
   private static final String API_PATH_PREFIX = "api/";
-  private static final String BASE_PATH_PATTERN = "^(/[A-Za-z0-9._~-]+)*$";
+  private static final String BASE_PATH_PATTERN = "^(/(?!\\.{1,2}(?:/|$))[A-Za-z0-9._~-]+)*$";
 
   private final String basePath;
 
