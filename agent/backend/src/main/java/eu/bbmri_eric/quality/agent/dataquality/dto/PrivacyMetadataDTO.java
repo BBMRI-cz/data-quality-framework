@@ -1,7 +1,6 @@
 package eu.bbmri_eric.quality.agent.dataquality.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import eu.bbmri_eric.quality.agent.settings.NoiseMechanism;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -16,7 +15,7 @@ import lombok.Setter;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class PrivacyMetadataDTO {
 
-  private NoiseMechanism mechanism;
+  private NoiseDistribution mechanism;
 
   private Double epsilon;
 
@@ -28,7 +27,7 @@ public class PrivacyMetadataDTO {
 
   private Double entityTotalEpsilon;
 
-  private NoiseMechanism entityTotalMechanism;
+  private NoiseDistribution entityTotalMechanism;
 
   private Integer resultSensitivity;
 

@@ -10,7 +10,7 @@ import static org.mockito.Mockito.when;
 import eu.bbmri_eric.quality.agent.dataquality.NoiseLedger;
 import eu.bbmri_eric.quality.agent.dataquality.dto.NoiseDrawDTO;
 import eu.bbmri_eric.quality.agent.dataquality.privacy.CountReleaser;
-import eu.bbmri_eric.quality.agent.dataquality.privacy.LaplaceSampler;
+import eu.bbmri_eric.quality.agent.dataquality.privacy.DiscreteLaplaceSampler;
 import eu.bbmri_eric.quality.agent.dataquality.privacy.NoiseRefreshPolicy;
 import eu.bbmri_eric.quality.agent.dataquality.privacy.PreviousRelease;
 import eu.bbmri_eric.quality.agent.dataquality.privacy.ReleaseKey;
@@ -33,7 +33,7 @@ class LedgerReleaserTest {
 
   private LedgerReleaser newReleaser(RandomGenerator random) {
     return new LedgerReleaser(
-        new CountReleaser(new LaplaceSampler(random), 10),
+        new CountReleaser(new DiscreteLaplaceSampler(random), 10),
         ledger,
         7L,
         new NoiseRefreshPolicy(NOW, 90));
@@ -110,8 +110,8 @@ class LedgerReleaserTest {
   @Test
   void releaseRounded_freshDraw_appendsRoundedValue() {
     RandomGenerator random = mock(RandomGenerator.class);
-    // Laplace with scale 1 (sensitivity 1, ε 1): u = nextDouble() - 0.5 → draw = 50 + 0.6.
-    when(random.nextDouble()).thenReturn(0.5 + (1 - Math.exp(-0.6)) / 2);
+    // Scale-1 discrete Laplace with a stubbed draw of 0: the released value is the raw 50.
+    when(random.nextLong()).thenReturn(0L, 0L, 0L, 0x4000000000000000L, 0x4000000000000000L);
     when(ledger.findLatestRelease(KEY)).thenReturn(Optional.empty());
     LedgerReleaser roundedReleaser = newReleaser(random);
 
@@ -119,11 +119,11 @@ class LedgerReleaserTest {
         roundedReleaser.releaseRounded(new ReleaseRequest(KEY, 50, 1.0, 1));
 
     assertThat(release.reused()).isFalse();
-    assertThat(release.value()).isEqualTo(51.0);
+    assertThat(release.value()).isEqualTo(50.0);
     assertThat(release.epsilon()).isEqualTo(1.0);
     ArgumentCaptor<NoiseDrawDTO> draw = ArgumentCaptor.forClass(NoiseDrawDTO.class);
     verify(ledger).append(draw.capture());
-    assertThat(draw.getValue().getReleasedValue()).isEqualTo(51.0);
+    assertThat(draw.getValue().getReleasedValue()).isEqualTo(50.0);
     assertThat(draw.getValue().getRawValue()).isEqualTo(50);
   }
 }

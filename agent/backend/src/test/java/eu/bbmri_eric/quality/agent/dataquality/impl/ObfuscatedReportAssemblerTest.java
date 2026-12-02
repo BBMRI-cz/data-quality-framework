@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import eu.bbmri_eric.quality.agent.dataquality.domain.Report;
 import eu.bbmri_eric.quality.agent.dataquality.domain.Result;
+import eu.bbmri_eric.quality.agent.dataquality.dto.NoiseDistribution;
 import eu.bbmri_eric.quality.agent.dataquality.dto.ObfuscatedReportDTO;
-import eu.bbmri_eric.quality.agent.settings.NoiseMechanism;
 import eu.bbmri_eric.quality.agent.settings.domain.Settings;
 import eu.bbmri_eric.quality.agent.settings.impl.SettingsRepository;
 import jakarta.transaction.Transactional;
@@ -66,7 +66,16 @@ class ObfuscatedReportAssemblerTest {
             "patientTotalSensitivity",
             "sampleTotalSensitivity")
         .containsExactly(
-            NoiseMechanism.LAPLACE, 1.0, 1e-8, 10, 0.8, 0.1, NoiseMechanism.LAPLACE, 1, 1, 20);
+            NoiseDistribution.DISCRETE_LAPLACE,
+            1.0,
+            1e-8,
+            10,
+            0.8,
+            0.1,
+            NoiseDistribution.DISCRETE_LAPLACE,
+            1,
+            1,
+            20);
   }
 
   @Test
@@ -75,8 +84,9 @@ class ObfuscatedReportAssemblerTest {
 
     ObfuscatedReportDTO dto = assembler.assemble(new Report());
 
-    assertThat(dto.getPrivacy().getMechanism()).isEqualTo(NoiseMechanism.GAUSSIAN);
-    assertThat(dto.getPrivacy().getEntityTotalMechanism()).isEqualTo(NoiseMechanism.LAPLACE);
+    assertThat(dto.getPrivacy().getMechanism()).isEqualTo(NoiseDistribution.DISCRETE_GAUSSIAN);
+    assertThat(dto.getPrivacy().getEntityTotalMechanism())
+        .isEqualTo(NoiseDistribution.DISCRETE_LAPLACE);
   }
 
   @Test
@@ -91,13 +101,13 @@ class ObfuscatedReportAssemblerTest {
 
     assertThat(root.path("agentVersion").asText()).isEqualTo(buildProperties.getVersion());
     JsonNode privacy = root.path("privacy");
-    assertThat(privacy.path("mechanism").asText()).isEqualTo("LAPLACE");
+    assertThat(privacy.path("mechanism").asText()).isEqualTo("DISCRETE_LAPLACE");
     assertThat(privacy.path("epsilon").asDouble()).isEqualTo(1.0);
     assertThat(privacy.path("delta").asDouble()).isEqualTo(1e-8);
     assertThat(privacy.path("minThreshold").asInt()).isEqualTo(10);
     assertThat(privacy.path("checkResultsEpsilon").asDouble()).isEqualTo(0.8);
     assertThat(privacy.path("entityTotalEpsilon").asDouble()).isEqualTo(0.1);
-    assertThat(privacy.path("entityTotalMechanism").asText()).isEqualTo("LAPLACE");
+    assertThat(privacy.path("entityTotalMechanism").asText()).isEqualTo("DISCRETE_LAPLACE");
     assertThat(privacy.path("resultSensitivity").asInt()).isEqualTo(1);
     assertThat(privacy.path("patientTotalSensitivity").asInt()).isEqualTo(1);
     assertThat(privacy.path("sampleTotalSensitivity").asInt()).isEqualTo(20);

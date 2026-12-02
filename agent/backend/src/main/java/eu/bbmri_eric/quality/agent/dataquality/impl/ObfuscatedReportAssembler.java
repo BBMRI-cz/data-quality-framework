@@ -3,6 +3,7 @@ package eu.bbmri_eric.quality.agent.dataquality.impl;
 import eu.bbmri_eric.quality.agent.dataquality.QualityCheckService;
 import eu.bbmri_eric.quality.agent.dataquality.domain.Report;
 import eu.bbmri_eric.quality.agent.dataquality.domain.Result;
+import eu.bbmri_eric.quality.agent.dataquality.dto.NoiseDistribution;
 import eu.bbmri_eric.quality.agent.dataquality.dto.ObfuscatedReportDTO;
 import eu.bbmri_eric.quality.agent.dataquality.dto.PrivacyMetadataDTO;
 import eu.bbmri_eric.quality.agent.dataquality.dto.QualityCheckResultDTO;
@@ -79,13 +80,13 @@ class ObfuscatedReportAssembler {
   private static PrivacyMetadataDTO privacyMetadata(
       SettingsDTO settings, PrivacyParameters parameters) {
     PrivacyMetadataDTO privacy = new PrivacyMetadataDTO();
-    privacy.setMechanism(parameters.mechanism());
+    privacy.setMechanism(NoiseDistribution.of(parameters.mechanism()));
     privacy.setEpsilon(parameters.epsilon());
     privacy.setDelta(parameters.delta());
     privacy.setMinThreshold(settings.getMinThreshold());
     privacy.setCheckResultsEpsilon(PrivacyBudget.epsilonForCheckResults(parameters.epsilon()));
     privacy.setEntityTotalEpsilon(PrivacyBudget.epsilonPerEntityTotal(parameters.epsilon()));
-    privacy.setEntityTotalMechanism(ReleasePolicy.ENTITY_TOTAL_MECHANISM);
+    privacy.setEntityTotalMechanism(NoiseDistribution.of(ReleasePolicy.ENTITY_TOTAL_MECHANISM));
     privacy.setResultSensitivity(ReleasePolicy.CHECK_RESULT_SENSITIVITY);
     privacy.setPatientTotalSensitivity(ReleasePolicy.PATIENT_TOTAL_SENSITIVITY);
     privacy.setSampleTotalSensitivity(ReleasePolicy.SAMPLE_TOTAL_SENSITIVITY);

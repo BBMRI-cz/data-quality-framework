@@ -14,10 +14,12 @@ class CountReleaserTest {
 
   private static final ReleaseKey KEY = ReleaseKey.forCheck("query1", 1L);
   private static final double MIN_THRESHOLD = 50;
+  private static final long ZERO_BIT = 0L;
+  private static final long ONE_BIT = 0x4000000000000000L;
 
   private final RandomGenerator random = mock(RandomGenerator.class);
   private final CountReleaser releaser =
-      new CountReleaser(new LaplaceSampler(random), MIN_THRESHOLD);
+      new CountReleaser(new DiscreteLaplaceSampler(random), MIN_THRESHOLD);
 
   private static ReleaseRequest request(int count) {
     return new ReleaseRequest(KEY, count, 1.0, 1);
@@ -27,20 +29,25 @@ class CountReleaserTest {
     return new PreviousRelease(95.5, 0.4, LocalDateTime.now().minusDays(days));
   }
 
+  private void stubDrawOfZeroNoise() {
+    when(random.nextLong()).thenReturn(ZERO_BIT, ZERO_BIT, ZERO_BIT, ONE_BIT, ONE_BIT);
+  }
+
   @Test
   void release_withoutPrevious_drawsFreshNoise() {
-    when(random.nextDouble()).thenReturn(0.5); // u = 0.5 → Laplace noise 0
+    stubDrawOfZeroNoise(); // scale-1 draws (0/1, exp(0), V = 0, +0)
 
     CountReleaser.Release release = releaser.release(request(100), null, true);
 
     assertThat(release.reused()).isFalse();
     assertThat(release.value()).isEqualTo(100.0);
+    assertThat(release.value() % 1).isZero();
     assertThat(release.epsilon()).isEqualTo(1.0);
   }
 
   @Test
   void release_freshDrawDueWithPrevious_drawsOnCurrentCount() {
-    when(random.nextDouble()).thenReturn(0.5);
+    stubDrawOfZeroNoise();
 
     CountReleaser.Release release = releaser.release(request(105), previousDrawnDaysAgo(91), true);
 
@@ -59,7 +66,7 @@ class CountReleaserTest {
       assertThat(release.value()).isEqualTo(95.5);
       assertThat(release.epsilon()).isEqualTo(0.4);
     }
-    verify(random, never()).nextDouble(); // no data may influence a reused release
+    verify(random, never()).nextLong(); // no data may influence a reused release
   }
 
   @Test
@@ -70,7 +77,7 @@ class CountReleaserTest {
 
     assertThat(release.reused()).isTrue();
     assertThat(release.value()).isZero();
-    verify(random, never()).nextDouble();
+    verify(random, never()).nextLong();
   }
 
   @Test
@@ -82,7 +89,7 @@ class CountReleaserTest {
     assertThat(release.reused()).isTrue();
     assertThat(release.value()).isZero();
     assertThat(release.epsilon()).isEqualTo(0.4);
-    verify(random, never()).nextDouble();
+    verify(random, never()).nextLong();
   }
 
   @Test
@@ -96,7 +103,7 @@ class CountReleaserTest {
 
   @Test
   void release_freshDrawBelowThreshold_isSuppressedButDrawn() {
-    when(random.nextDouble()).thenReturn(0.5);
+    stubDrawOfZeroNoise();
 
     CountReleaser.Release release = releaser.release(request(3), null, true);
 

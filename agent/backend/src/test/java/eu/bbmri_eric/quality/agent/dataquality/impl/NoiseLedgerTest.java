@@ -124,6 +124,7 @@ class NoiseLedgerTest {
 
   @Test
   void execute_afterCheckReinstallWithChangedQuery_drawsFreshNoise() {
+    settingsService.updateSettings(SettingsDTO.builder().epsilon(0.1).build());
     QualityCheck check = persistCheck("queryA");
     Report first = reportWithResult(check.getId(), 100);
     step.execute(first);

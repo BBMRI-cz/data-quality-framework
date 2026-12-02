@@ -8,7 +8,7 @@ import java.util.random.RandomGenerator;
  * (and δ directly for Gaussian) so tests can be deterministic. Samplers return raw draws; clamping
  * and suppression is centralized in {@link LowCountSuppression}.
  */
-public sealed interface NoiseSampler permits LaplaceSampler, GaussianSampler {
+public sealed interface NoiseSampler permits DiscreteLaplaceSampler, DiscreteGaussianSampler {
 
   /**
    * Draws one noisy count for the given raw value and sensitivity. The result is not clamped; pass
@@ -17,9 +17,9 @@ public sealed interface NoiseSampler permits LaplaceSampler, GaussianSampler {
    * @param count the raw count (non-negative)
    * @param epsilon the privacy budget allocated to this one release (positive)
    * @param sensitivity how much one individual can change the count (positive)
-   * @return the noisy count as drawn (may be below zero)
+   * @return the noisy count as an exact integer (may be below zero)
    */
-  double sample(int count, double epsilon, double sensitivity);
+  long sample(int count, double epsilon, int sensitivity);
 
   /** The mechanism this sampler implements; recorded with every fresh ledger draw. */
   NoiseMechanism mechanism();
@@ -31,8 +31,8 @@ public sealed interface NoiseSampler permits LaplaceSampler, GaussianSampler {
    */
   static NoiseSampler of(NoiseMechanism type, RandomGenerator random, double delta) {
     return switch (type) {
-      case LAPLACE -> new LaplaceSampler(random);
-      case GAUSSIAN -> new GaussianSampler(random, delta);
+      case LAPLACE -> new DiscreteLaplaceSampler(random);
+      case GAUSSIAN -> new DiscreteGaussianSampler(random, delta);
     };
   }
 }

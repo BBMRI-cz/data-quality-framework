@@ -83,9 +83,9 @@ Two more safeguards work on top of the noise:
 
 A site has 10 000 patients, and a check finds 67 with an invalid gender value.
 
-1. The agent adds noise to 67. The difference is typically around 7, so it might use 61.4.
+1. The agent adds noise to 67. The difference is typically around 7, so it might use 61.
 2. It also adds noise to the patient total, for example 10 003.
-3. It sends 61.4 / 10 003 = 0.006, rounded to **0.01**, together with the noisy totals.
+3. It sends 61 / 10 003 = 0.006, rounded to **0.01**, together with the noisy totals.
 
 The dashboard shows "about 1 % of patients at this site have an invalid gender value". It does not show 67, and it
 does not show who. The following reports keep sending exactly the same value until a refresh — manual or scheduled —
