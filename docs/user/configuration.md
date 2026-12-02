@@ -68,6 +68,7 @@ The following are standard environment variables recognized by the Data Quality 
 | `OTEL_METRICS_EXPORT_ENABLED`         | Enables OTLP metrics export (`true`/`false`).                                                       | `false`                                         |
 | `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | OTLP HTTP metrics endpoint URL.                                                                     | `https://grafana.bbmri-eric.eu/otel/v1/metrics` |
 | `OTEL_EXPORTER_OTLP_AUTHORIZATION`    | Optional Authorization header value (for example `Bearer <token>`) sent with OTLP metrics requests. | (Not set)                                       |
+| `APP_MCP_ENABLED`                     | Enables the MCP server at `/mcp` (`true`/`false`).                                                  | `false`                                         |
 You can also define additional labels with `MANAGEMENT_METRICS_TAGS_<LABEL_NAME>`.
 
 ### Connecting to a Central Server {#connecting-to-a-central-server}

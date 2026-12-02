@@ -77,6 +77,8 @@ class SecurityConfig {
                     .permitAll()
                     .requestMatchers("/api/**")
                     .authenticated()
+                    .requestMatchers("/mcp", "/mcp/**")
+                    .authenticated()
                     .anyRequest()
                     .permitAll())
         .exceptionHandling(
