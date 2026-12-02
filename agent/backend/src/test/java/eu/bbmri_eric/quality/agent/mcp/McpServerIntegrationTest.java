@@ -1,6 +1,7 @@
 package eu.bbmri_eric.quality.agent.mcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -10,6 +11,7 @@ import eu.bbmri_eric.quality.agent.audit.dto.AuditLogFilterDTO;
 import eu.bbmri_eric.quality.agent.dataquality.CategoryService;
 import eu.bbmri_eric.quality.agent.dataquality.QualityCheckService;
 import eu.bbmri_eric.quality.agent.dataquality.ReportService;
+import eu.bbmri_eric.quality.agent.dataquality.dto.CategoryCreateDTO;
 import eu.bbmri_eric.quality.agent.dataquality.dto.QualityCheckCreateDTO;
 import eu.bbmri_eric.quality.agent.settings.SettingsService;
 import eu.bbmri_eric.quality.agent.settings.dto.SettingsDTO;
@@ -288,6 +290,107 @@ class McpServerIntegrationTest {
         .doesNotContain(patientId)
         .doesNotContain("rawValue")
         .doesNotContain("raw_value");
+  }
+
+  @Test
+  void listReports_withoutFilter_listsSeededReportWithoutPatientIds() throws Exception {
+    String patientId = "SEED-PATIENT-" + UUID.randomUUID();
+    long reportId = seedGeneratedReportWithPatient(patientId);
+
+    String text = toolText("list_reports", Map.of());
+
+    assertThat(text).contains("\"id\":" + reportId).contains("GENERATED").doesNotContain(patientId);
+  }
+
+  @Test
+  void getQualityCheck_returnsCreatedCheck() throws Exception {
+    String name = "mcp-get-" + UUID.randomUUID();
+    long checkId =
+        qualityCheckService
+            .create(
+                new QualityCheckCreateDTO(name, "Fetched via MCP", "define x: true", 50, 80, 0.1))
+            .getId();
+
+    String text = toolText("get_quality_check", Map.of("id", checkId));
+
+    assertThat(text).contains(name);
+  }
+
+  @Test
+  void listQualityChecks_withoutFilter_listsCreatedCheck() throws Exception {
+    String name = "mcp-nofilter-" + UUID.randomUUID();
+    qualityCheckService.create(
+        new QualityCheckCreateDTO(name, "No filter arg", "define x: true", 50, 80, 0.1));
+
+    String text = toolText("list_quality_checks", Map.of());
+
+    assertThat(text).contains(name);
+  }
+
+  @Test
+  void updateQualityCheck_renamesCheckAndAuditsUpdate() throws Exception {
+    String originalName = "mcp-update-" + UUID.randomUUID();
+    String updatedName = originalName + "-updated";
+    long checkId =
+        qualityCheckService
+            .create(
+                new QualityCheckCreateDTO(
+                    originalName, "Updated via MCP", "define x: true", 50, 80, 0.1))
+            .getId();
+
+    long categoryId =
+        categoryService
+            .create(new CategoryCreateDTO("mcp-update-cat-" + UUID.randomUUID(), "#FF5733"))
+            .getId();
+
+    toolText(
+        "update_quality_check",
+        Map.of(
+            "id",
+            checkId,
+            "check",
+            Map.of(
+                "name",
+                updatedName,
+                "description",
+                "Updated via MCP",
+                "query",
+                "define x: false",
+                "type",
+                "CQL",
+                "warningThreshold",
+                50,
+                "errorThreshold",
+                80,
+                "epsilonBudget",
+                0.1,
+                "active",
+                true,
+                "categoryId",
+                categoryId)));
+
+    assertThat(qualityCheckService.findById(checkId).getName()).isEqualTo(updatedName);
+    AuditLogFilterDTO filter = new AuditLogFilterDTO();
+    filter.setAction(AuditAction.QUALITY_CHECK_UPDATED);
+    filter.setActor("admin");
+    assertThat(auditService.findAll(filter).getTotalElements()).isPositive();
+  }
+
+  @Test
+  void deleteQualityCheck_removesCreatedCheck() throws Exception {
+    String name = "mcp-delete-" + UUID.randomUUID();
+    long checkId =
+        qualityCheckService
+            .create(
+                new QualityCheckCreateDTO(name, "Deleted via MCP", "define x: true", 50, 80, 0.1))
+            .getId();
+    long before = qualityCheckService.count();
+
+    toolText("delete_quality_check", Map.of("id", checkId));
+
+    assertThat(qualityCheckService.count()).isEqualTo(before - 1);
+    assertThatThrownBy(() -> qualityCheckService.findById(checkId))
+        .isInstanceOf(RuntimeException.class);
   }
 
   private long noiseLedgerCount() {

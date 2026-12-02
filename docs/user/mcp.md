@@ -42,7 +42,7 @@ Tokens expire like UI sessions. Requests without a valid token get `401`.
 | `list_quality_checks` | read | Lists quality checks (paginated, optional category filter). |
 | `get_quality_check` | read | Gets one quality check with query, thresholds and epsilon budget. |
 | `create_quality_check` | write | Creates a quality check. |
-| `update_quality_check` | write | Updates a quality check. |
+| `update_quality_check` | write, destructive | Updates a quality check, overwriting query, category and thresholds. |
 | `delete_quality_check` | write, destructive | Deletes a quality check. |
 | `list_categories` | read | Lists quality check categories. |
 | `create_category` | write | Creates a quality check category. |
@@ -59,7 +59,8 @@ Tokens expire like UI sessions. Requests without a valid token get `401`.
   every report run consumes the configured epsilon per released count.
 * Reports are returned only in their obfuscated form (noisy ratios, obfuscated totals). Raw counts
   and patient identifiers are never exposed through MCP.
-* Secrets in the settings (passwords, API tokens) are redacted.
+* Secrets in the settings (passwords, API tokens) are redacted and connection URLs are returned
+  without credentials or parameters.
 * Every write through MCP is recorded in the audit log under the logged-in user.
 
 ## Example client configuration
