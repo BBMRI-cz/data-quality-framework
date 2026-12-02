@@ -24,14 +24,17 @@ class NoiseSamplerTest {
       return source.nextLong();
     }
 
+    @Override
     public double nextDouble() {
       throw new AssertionError("Floating-point randomness must not be used");
     }
 
+    @Override
     public float nextFloat() {
       throw new AssertionError("Floating-point randomness must not be used");
     }
 
+    @Override
     public double nextGaussian() {
       throw new AssertionError("Floating-point randomness must not be used");
     }
