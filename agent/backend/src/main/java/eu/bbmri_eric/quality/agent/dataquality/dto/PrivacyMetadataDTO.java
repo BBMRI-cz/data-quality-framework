@@ -6,16 +6,13 @@ import lombok.Setter;
 
 /**
  * Data-independent description of the differential-privacy configuration that produced a report:
- * the configured mechanism and parameters plus the budget split and query sensitivities, so a
- * recipient can interpret the noise scale of the released values. Nullable fields are omitted from
- * the payload.
+ * the configured parameters plus the budget split and query sensitivities, so a recipient can
+ * interpret the noise scale of the released values. Nullable fields are omitted from the payload.
  */
 @Getter
 @Setter
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class PrivacyMetadataDTO {
-
-  private NoiseDistribution mechanism;
 
   private Double epsilon;
 
@@ -26,8 +23,6 @@ public class PrivacyMetadataDTO {
   private Double checkResultsEpsilon;
 
   private Double entityTotalEpsilon;
-
-  private NoiseDistribution entityTotalMechanism;
 
   private Integer resultSensitivity;
 
