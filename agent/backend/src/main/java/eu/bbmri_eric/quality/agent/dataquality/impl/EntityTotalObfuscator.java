@@ -3,7 +3,7 @@ package eu.bbmri_eric.quality.agent.dataquality.impl;
 import eu.bbmri_eric.quality.agent.dataquality.NoiseLedger;
 import eu.bbmri_eric.quality.agent.dataquality.domain.Report;
 import eu.bbmri_eric.quality.agent.dataquality.privacy.CountReleaser;
-import eu.bbmri_eric.quality.agent.dataquality.privacy.LaplaceSampler;
+import eu.bbmri_eric.quality.agent.dataquality.privacy.DiscreteLaplaceSampler;
 import eu.bbmri_eric.quality.agent.dataquality.privacy.NoiseRefreshPolicy;
 import eu.bbmri_eric.quality.agent.dataquality.privacy.PrivacyBudget;
 import eu.bbmri_eric.quality.agent.dataquality.privacy.PrivacyParameters;
@@ -37,7 +37,7 @@ class EntityTotalObfuscator {
     // Totals always use Laplace (pure ε-DP): at the small per-total ε the Gaussian standard
     // deviation would be several times larger than the Laplace scale and ruin utility.
     CountReleaser releaser =
-        new CountReleaser(new LaplaceSampler(randomGenerator), parameters.minThreshold());
+        new CountReleaser(new DiscreteLaplaceSampler(randomGenerator), parameters.minThreshold());
     NoiseRefreshPolicy refreshPolicy =
         new NoiseRefreshPolicy(LocalDateTime.now(clock), parameters.refreshPeriodDays());
     LedgerReleaser ledgerReleaser =

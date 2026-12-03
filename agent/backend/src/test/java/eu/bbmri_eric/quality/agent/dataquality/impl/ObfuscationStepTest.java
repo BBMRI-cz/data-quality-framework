@@ -190,7 +190,7 @@ class ObfuscationStepTest {
 
   @Test
   void execute_shouldObfuscateAllResultsIndependently() {
-    settingsService.updateSettings(SettingsDTO.builder().epsilon(10.0).build());
+    settingsService.updateSettings(SettingsDTO.builder().epsilon(0.1).build());
 
     Report report = new Report();
     Result r1 = new Result("c1", 1L, 100, null, 80, 50, 1.0, null, null);

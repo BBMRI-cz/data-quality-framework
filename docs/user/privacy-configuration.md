@@ -47,7 +47,9 @@ share, the agent ignores them and splits the share equally.
 
 Laplace noise suits single counts and gives the plain ε guarantee. Gaussian noise is common in other systems, but here
 it adds about six times more noise for the same ε, requires ε ≤ 1, and weakens the guarantee by δ. The patient and
-sample totals always use Laplace noise.
+sample totals always use Laplace noise. The agent draws both kinds of noise as whole numbers with exact integer
+arithmetic (discrete Laplace and discrete Gaussian), which avoids floating-point weaknesses of textbook
+implementations.
 
 ## Repeated reports
 
