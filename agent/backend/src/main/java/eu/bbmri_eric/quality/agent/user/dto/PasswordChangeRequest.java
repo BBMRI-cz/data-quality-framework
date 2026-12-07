@@ -6,6 +6,8 @@ import jakarta.validation.constraints.Pattern;
 @Schema(description = "Request object for changing user password")
 public class PasswordChangeRequest {
 
+  public static final String PASSWORD_PATTERN = "^[a-zA-Z0-9!@#$%^&*(),.?\":{}|<>_-]{8,}$";
+
   @Schema(
       description = "Current password of the user",
       example = "oldPassword123",
@@ -13,7 +15,7 @@ public class PasswordChangeRequest {
   private String currentPassword;
 
   @Pattern(
-      regexp = "^[a-zA-Z0-9!@#$%^&*(),.?\":{}|<>_-]{8,}$",
+      regexp = PASSWORD_PATTERN,
       message =
           "Password must be at least 8 characters long and contain only letters, digits or special characters")
   @Schema(
@@ -23,7 +25,7 @@ public class PasswordChangeRequest {
   private String newPassword;
 
   @Pattern(
-      regexp = "^[a-zA-Z0-9!@#$%^&*(),.?\":{}|<>_-]{8,}$",
+      regexp = PASSWORD_PATTERN,
       message =
           "Password must be at least 8 characters long and contain only letters, digits or special characters")
   @Schema(
