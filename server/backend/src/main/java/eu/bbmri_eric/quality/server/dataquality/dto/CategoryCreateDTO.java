@@ -23,7 +23,8 @@ public class CategoryCreateDTO {
   @Schema(
       description = "Hex color code for visual representation",
       example = "#FF5733",
-      pattern = "^#[0-9A-Fa-f]{6}$")
+      pattern = "^#[0-9A-Fa-f]{6}$",
+      requiredMode = Schema.RequiredMode.NOT_REQUIRED)
   private String colorHex;
 
   /** Default constructor for serialization frameworks. */

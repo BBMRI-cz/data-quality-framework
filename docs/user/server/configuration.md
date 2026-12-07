@@ -34,6 +34,15 @@ The server persists its data in a PostgreSQL database. Configure the connection 
 | `SPRING_DATASOURCE_PASSWORD`          | Database password.                   | `quality`                                         |
 | `SPRING_DATASOURCE_DRIVER_CLASS_NAME` | JDBC driver class name.              | `org.postgresql.Driver`                           |
 
+### MCP Server
+
+The server can expose its functionality as an [MCP](https://modelcontextprotocol.io) server at `/mcp` for AI assistants
+(see [MCP Server](../mcp.md)). It is disabled by default; when disabled, `/mcp` returns `404`.
+
+| Variable            | Description                                                            | Default |
+|:--------------------|:-----------------------------------------------------------------------|:--------|
+| `APP_MCP_ENABLED`   | Enables the MCP server at `/mcp` (`true`/`false`).                     | `false` |
+
 ## Cryptography
 
 The server uses a private/public key pair (from a PKCS#12 keystore). The

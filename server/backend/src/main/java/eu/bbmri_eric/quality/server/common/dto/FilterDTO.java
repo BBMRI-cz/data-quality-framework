@@ -21,14 +21,18 @@ public class FilterDTO {
   @Min(value = 1, message = "Page size must be at least 1")
   private int size = 20;
 
-  @Schema(description = "Field name to sort by", example = "id")
+  @Schema(
+      description = "Field name to sort by",
+      example = "id",
+      requiredMode = Schema.RequiredMode.NOT_REQUIRED)
   private String sort;
 
   @Schema(
       description = "Sort order (ASC or DESC)",
       example = "ASC",
       allowableValues = {"ASC", "DESC"},
-      defaultValue = "ASC")
+      defaultValue = "ASC",
+      requiredMode = Schema.RequiredMode.NOT_REQUIRED)
   private SortOrder order = SortOrder.ASC;
 
   /** Default constructor. */

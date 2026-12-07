@@ -25,6 +25,8 @@ public class SpaConfig implements WebMvcConfigurer {
   private static final String STATIC_RESOURCE_LOCATION = "classpath:/static/";
   private static final String INDEX_HTML_PATH = "/static/index.html";
   private static final String API_PATH_PREFIX = "api/";
+  private static final String MCP_PATH = "mcp";
+  private static final String MCP_PATH_PREFIX = "mcp/";
 
   /**
    * Configures resource handlers for serving SPA static resources and handling client-side routes.
@@ -66,13 +68,15 @@ public class SpaConfig implements WebMvcConfigurer {
     }
 
     /**
-     * Checks if the requested path is an API endpoint.
+     * Checks if the requested path is an API or MCP endpoint.
      *
      * @param resourcePath the resource path to check
-     * @return true if the path starts with the API prefix
+     * @return true if the path belongs to an API or MCP endpoint
      */
     private boolean isApiPath(String resourcePath) {
-      return resourcePath.startsWith(API_PATH_PREFIX);
+      return resourcePath.startsWith(API_PATH_PREFIX)
+          || resourcePath.equals(MCP_PATH)
+          || resourcePath.startsWith(MCP_PATH_PREFIX);
     }
 
     /**

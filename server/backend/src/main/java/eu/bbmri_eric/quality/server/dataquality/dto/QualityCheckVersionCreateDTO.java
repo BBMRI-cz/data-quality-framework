@@ -21,10 +21,14 @@ public class QualityCheckVersionCreateDTO {
   @Min(value = 1, message = "Version must be at least 1")
   @Schema(
       description = "Version number; if omitted, the next available version is assigned",
-      example = "1")
+      example = "1",
+      requiredMode = Schema.RequiredMode.NOT_REQUIRED)
   private Integer version;
 
-  @Schema(description = "Type of the query; if omitted, UNKNOWN is assigned", example = "SQL")
+  @Schema(
+      description = "Type of the query; if omitted, UNKNOWN is assigned",
+      example = "SQL",
+      requiredMode = Schema.RequiredMode.NOT_REQUIRED)
   private QueryType type;
 
   /** Default constructor for serialization frameworks. */
