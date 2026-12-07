@@ -64,6 +64,17 @@ class AdminPasswordInitializerTest {
   }
 
   @Test
+  void run_shouldStoreWeakPassword_whenPolicyNotMet() {
+    User admin = new User(ADMIN_USERNAME, passwordEncoder.encode("adminpass"));
+    when(userRepository.findByUsername(ADMIN_USERNAME)).thenReturn(Optional.of(admin));
+
+    initializer("short").run(args);
+
+    assertTrue(passwordEncoder.matches("short", admin.getPassword()));
+    verify(userRepository).save(admin);
+  }
+
+  @Test
   void run_shouldNotStorePassword_whenAdminUserIsMissing() {
     when(userRepository.findByUsername(ADMIN_USERNAME)).thenReturn(Optional.empty());
 
