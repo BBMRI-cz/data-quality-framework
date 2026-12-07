@@ -117,5 +117,6 @@ The central Data Quality Server exposes an MCP endpoint the same way: enable it 
 | `get_report`                   | read                        | Gets one report with its per-check results.                         |
 | `get_counts`                   | read                        | Returns the number of registered agents and stored reports.         |
 
-Report values on the server are the noisy/obfuscated counts released by the reporting agents; the
-server never sees raw counts.
+Report values on the server are obfuscated: per-check result values are noisy ratios in 0-1
+(e.g. 0.42 = 42 % of patients) and totalPatients/totalSamples are obfuscated counts; the server
+never sees raw counts.

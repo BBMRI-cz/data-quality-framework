@@ -21,7 +21,7 @@ class McpDtoValidator {
   /** Validates the given value and fails with all constraint violations. */
   void validate(Object value) {
     if (value == null) {
-      return;
+      throw new ConstraintViolationException("Required argument is missing", Set.of());
     }
     Set<ConstraintViolation<Object>> violations = validator.validate(value);
     if (!violations.isEmpty()) {

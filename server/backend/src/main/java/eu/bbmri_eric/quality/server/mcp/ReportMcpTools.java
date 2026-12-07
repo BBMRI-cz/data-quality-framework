@@ -17,7 +17,8 @@ import org.springframework.stereotype.Component;
 class ReportMcpTools {
 
   private static final String OBFUSCATION_HINT =
-      "Result values are the noisy/obfuscated counts released by the reporting agents.";
+      "Per-check result values are obfuscated ratios in 0-1 (e.g. 0.42 = 42 % of patients);"
+          + " totalPatients/totalSamples are obfuscated counts.";
 
   private final ReportService reportService;
   private final AgentService agentService;

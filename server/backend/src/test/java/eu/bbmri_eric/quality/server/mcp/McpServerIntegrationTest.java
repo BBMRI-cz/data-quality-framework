@@ -124,6 +124,32 @@ class McpServerIntegrationTest {
   }
 
   @Test
+  void updateQualityCheck_checkSchema_requiresOnlyCoreFields() throws Exception {
+    JsonNode tools = rpc("tools/list", Map.of()).get("result").get("tools");
+    JsonNode checkSchema = null;
+    for (JsonNode tool : tools) {
+      if ("update_quality_check".equals(tool.get("name").asText())) {
+        checkSchema = tool.get("inputSchema").get("properties").get("check");
+      }
+    }
+    assertThat(checkSchema).isNotNull();
+    List<String> required = new ArrayList<>();
+    checkSchema.get("required").forEach(node -> required.add(node.asText()));
+    assertThat(required).containsExactlyInAnyOrder("name", "warningThreshold", "errorThreshold");
+  }
+
+  @Test
+  void listReports_withPartialFilter_succeeds() throws Exception {
+    assertThat(toolText("list_reports", Map.of("filter", Map.of("size", 5)))).isNotNull();
+  }
+
+  @Test
+  void createCategory_withoutArguments_fails() throws Exception {
+    JsonNode result = toolResult("create_category", Map.of());
+    assertThat(result.path("isError").asBoolean(false)).isTrue();
+  }
+
+  @Test
   void nonAdmin_cannotWriteButCanRead() throws Exception {
     String name = "mcp-forbidden-" + UUID.randomUUID();
     RequestPostProcessor humanUser = user("mcp-viewer").roles("HUMAN_USER");
