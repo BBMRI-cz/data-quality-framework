@@ -28,4 +28,12 @@ flags:
     paths:
       - agent/backend/src/main/java/
     carryforward: true
+  server:
+    paths:
+      - server/backend/src/main/java/
+    carryforward: true
+  omicsbox:
+    paths:
+      - omicsbox/omicsbox/
+    carryforward: true
 

@@ -231,6 +231,15 @@ jobs:
       - working-directory: server/backend
         run: mvn --quiet test
 
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        with:
+            token: ${{ secrets.CODECOV_TOKEN }}
+            files: ./server/backend/target/site/jacoco/jacoco.xml
+            flags: server
+            name: server-coverage
+            fail_ci_if_error: false
+
   build-agent-image:
     name: Docker Image Build (Agent)
     runs-on: ubuntu-latest
