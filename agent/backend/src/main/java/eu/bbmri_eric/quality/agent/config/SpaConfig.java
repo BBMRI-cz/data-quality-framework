@@ -1,6 +1,7 @@
 package eu.bbmri_eric.quality.agent.config;
 
 import java.io.IOException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
@@ -27,6 +28,32 @@ class SpaConfig implements WebMvcConfigurer {
   private static final String API_PATH_PREFIX = "api/";
   private static final String MCP_PATH = "mcp";
   private static final String MCP_PATH_PREFIX = "mcp/";
+  private static final String BASE_PATH_PATTERN = "^(/(?!\\.{1,2}(?:/|$))[A-Za-z0-9._~-]+)*$";
+
+  private final String basePath;
+
+  SpaConfig(@Value("${app.base-path:}") String basePath) {
+    this.basePath = normalizeBasePath(basePath);
+  }
+
+  /**
+   * Normalizes a configured base path to a leading-slash prefix without a trailing slash.
+   *
+   * @param basePath the configured base path, possibly blank
+   * @return the normalized base path, empty when the application is served at the root
+   * @throws IllegalArgumentException if the value is not a URL path prefix
+   */
+  static String normalizeBasePath(String basePath) {
+    String normalized = basePath == null ? "" : basePath.trim();
+    while (normalized.endsWith("/")) {
+      normalized = normalized.substring(0, normalized.length() - 1);
+    }
+    if (!normalized.matches(BASE_PATH_PATTERN)) {
+      throw new IllegalArgumentException(
+          "APP_BASE_PATH must look like /some/path, got: " + basePath);
+    }
+    return normalized;
+  }
 
   /**
    * Configures resource handlers for serving SPA static resources and handling client-side routes.
@@ -39,7 +66,8 @@ class SpaConfig implements WebMvcConfigurer {
         .addResourceHandler("/**")
         .addResourceLocations(STATIC_RESOURCE_LOCATION)
         .resourceChain(false)
-        .addResolver(new SpaPathResourceResolver());
+        .addResolver(new SpaPathResourceResolver())
+        .addTransformer(new IndexHtmlBasePathTransformer(basePath));
   }
 
   /**
