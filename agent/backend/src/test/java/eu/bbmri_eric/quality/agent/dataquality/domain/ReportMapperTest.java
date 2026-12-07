@@ -43,7 +43,6 @@ public class ReportMapperTest {
                     30,
                     0.4,
                     null,
-                    null,
                     Set.of("patient-1", "patient-2")),
                 createResult(
                     "Missing Birth Date",
@@ -54,7 +53,6 @@ public class ReportMapperTest {
                     30,
                     0.4,
                     "There is no error message",
-                    "stratum_a",
                     Set.of("patient-3")))));
 
     ReportDTO reportDTO = modelMapper.map(report, ReportDTO.class);
@@ -76,7 +74,6 @@ public class ReportMapperTest {
     assertEquals(30, firstResult.getErrorThreshold());
     assertEquals(0.4, firstResult.getEpsilon());
     assertNull(firstResult.getError());
-    assertNull(firstResult.getStratum());
 
     var secondResult = reportDTO.getResults().get(1);
     assertEquals("Missing Birth Date", secondResult.getCheckName());
@@ -87,7 +84,6 @@ public class ReportMapperTest {
     assertEquals(30, secondResult.getErrorThreshold());
     assertEquals(0.4, secondResult.getEpsilon());
     assertEquals("There is no error message", secondResult.getError());
-    assertEquals("stratum_a", secondResult.getStratum());
   }
 
   @Test
@@ -105,7 +101,6 @@ public class ReportMapperTest {
                     10,
                     30,
                     0.4,
-                    null,
                     null,
                     Set.of("patient-1", "patient-2")))));
 
@@ -126,7 +121,6 @@ public class ReportMapperTest {
             10,
             30,
             0.4,
-            null,
             null,
             Set.of("patient-1", "patient-2"));
 
@@ -192,9 +186,7 @@ public class ReportMapperTest {
     report.setNumberOfSecondaryEntities(17);
     report.setResults(
         new ArrayList<>(
-            List.of(
-                createResult(
-                    "Check A", 21L, 7, 7.5, 10, 30, 0.5, null, null, Set.of("patient-x")))));
+            List.of(createResult("Check A", 21L, 7, 7.5, 10, 30, 0.5, null, Set.of("patient-x")))));
 
     ReportDTO reportDTO = modelMapper.map(report, ReportDTO.class);
 
@@ -218,7 +210,6 @@ public class ReportMapperTest {
       int errorThreshold,
       double epsilon,
       String error,
-      String stratum,
       Set<String> patients) {
     Result result =
         new Result(
@@ -229,8 +220,7 @@ public class ReportMapperTest {
             warningThreshold,
             errorThreshold,
             epsilon,
-            error,
-            stratum);
+            error);
     result.setPatients(patients);
     return result;
   }

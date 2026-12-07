@@ -317,7 +317,7 @@
   }
 
   function getCheckIdKey(result) {
-    return result.checkId + '_' + (result.stratum || 'all');
+    return result.checkId;
   }
 
   function formatPatientCount(result) {

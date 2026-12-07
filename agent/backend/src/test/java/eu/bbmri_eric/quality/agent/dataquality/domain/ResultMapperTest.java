@@ -97,7 +97,7 @@ public class ResultMapperTest {
     Set<String> idSet = Set.of("patient-1");
     ResultDTO resultDTO = new ResultDTO(9, "ExistingTarget", idSet, null);
 
-    Result result = new Result("Preexisting Check", 42L, null, null, 10, 20, 1.0, null, null);
+    Result result = new Result("Preexisting Check", 42L, null, null, 10, 20, 1.0, null);
 
     modelMapper.map(resultDTO, result);
 
@@ -121,7 +121,7 @@ public class ResultMapperTest {
 
   @Test
   void mapQualityCheck_doesNotMapErrorThresholdIntoErrorMessage() {
-    Result result = new Result("Preexisting Check", 42L, null, null, 10, 20, 1.0, null, null);
+    Result result = new Result("Preexisting Check", 42L, null, null, 10, 20, 1.0, null);
 
     QualityCheck qualityCheck =
         new QualityCheck(123L, "Age Check", "Checks ages", "define Age: true");

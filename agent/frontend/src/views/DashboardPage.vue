@@ -272,7 +272,7 @@
   });
 
   const getCheckKey = (result) => {
-    return result.checkId + '_' + (result.stratum || 'all');
+    return result.checkId;
   };
 
   const formatDate = (dateString) => {

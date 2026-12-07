@@ -18,8 +18,8 @@ import lombok.Setter;
  * Represents a single data quality check result.
  *
  * <p>This entity captures the outcome of executing a data quality check, including the raw and
- * obfuscated values, threshold comparisons, and any errors encountered. Results can be stratified
- * and include a collection of affected patient identifiers.
+ * obfuscated values, threshold comparisons, any errors encountered, and a collection of affected
+ * patient identifiers.
  */
 @Entity
 @Getter
@@ -39,7 +39,6 @@ public class Result {
   private int errorThreshold;
   private Double epsilon;
   private String error;
-  private String stratum;
 
   @ElementCollection
   @CollectionTable(name = "result_patient_ids", joinColumns = @JoinColumn(name = "result_id"))
@@ -56,8 +55,7 @@ public class Result {
       int warningThreshold,
       int errorThreshold,
       Double epsilon,
-      String error,
-      String stratum) {
+      String error) {
     this.checkName = checkName;
     this.checkId = checkId;
     this.rawValue = rawValue;
@@ -66,7 +64,6 @@ public class Result {
     this.errorThreshold = errorThreshold;
     this.epsilon = epsilon;
     setError(error);
-    this.stratum = stratum;
   }
 
   public void setError(String error) {

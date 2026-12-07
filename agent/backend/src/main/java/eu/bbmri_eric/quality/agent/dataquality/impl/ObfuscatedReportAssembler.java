@@ -101,7 +101,7 @@ class ObfuscatedReportAssembler {
       boundedRatio = Math.clamp(rounded, 0.0, 1.0);
     }
     return new QualityCheckResultDTO(
-        checkIdWithStratum(result, releaseKeys), result.getCheckName(), boundedRatio);
+        releaseKeys.forCheck(result.getCheckId()).value(), result.getCheckName(), boundedRatio);
   }
 
   private static Double ratio(Result result, Integer numberOfEntities) {
@@ -112,12 +112,5 @@ class ObfuscatedReportAssembler {
       return 0.0;
     }
     return result.getObfuscatedValue() / numberOfEntities;
-  }
-
-  private static String checkIdWithStratum(Result result, ReleaseKeys releaseKeys) {
-    String checkId = releaseKeys.forCheck(result.getCheckId()).value();
-    return result.getStratum() != null
-        ? "%s (%s)".formatted(checkId, result.getStratum())
-        : checkId;
   }
 }

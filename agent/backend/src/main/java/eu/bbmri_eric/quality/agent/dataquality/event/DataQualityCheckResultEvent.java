@@ -16,7 +16,6 @@ public class DataQualityCheckResultEvent {
   private final int warningThreshold;
   private final int errorThreshold;
   private final double epsilon;
-  private final String stratum;
 
   public DataQualityCheckResultEvent(
       Long checkId,
@@ -27,8 +26,7 @@ public class DataQualityCheckResultEvent {
       LocalDateTime finishedAt,
       int warningThreshold,
       int errorThreshold,
-      double epsilon,
-      String stratum) {
+      double epsilon) {
     this.checkId = checkId;
     this.checkName = checkName;
     this.rawValue = rawValue;
@@ -38,6 +36,5 @@ public class DataQualityCheckResultEvent {
     this.warningThreshold = warningThreshold;
     this.errorThreshold = errorThreshold;
     this.epsilon = epsilon;
-    this.stratum = stratum;
   }
 }

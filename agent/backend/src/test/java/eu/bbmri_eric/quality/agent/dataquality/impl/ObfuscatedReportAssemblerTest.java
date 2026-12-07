@@ -83,7 +83,7 @@ class ObfuscatedReportAssemblerTest {
   void assemble_shouldSerializeMetadataWithExactFieldNames() {
     Report report = new Report();
     report.setResults(
-        new ArrayList<>(List.of(new Result("Check A", 1L, 100, 90.0, 10, 30, 0.8, null, null))));
+        new ArrayList<>(List.of(new Result("Check A", 1L, 100, 90.0, 10, 30, 0.8, null))));
     report.setObfuscatedNumberOfEntities(100);
     report.setObfuscatedNumberOfSecondaryEntities(250);
 
@@ -114,7 +114,7 @@ class ObfuscatedReportAssemblerTest {
   void assemble_shouldIncludeSensitivitiesWithoutEntityTotals() {
     Report report = new Report();
     report.setResults(
-        new ArrayList<>(List.of(new Result("Check A", 1L, null, null, 10, 30, null, null, null))));
+        new ArrayList<>(List.of(new Result("Check A", 1L, null, null, 10, 30, null, null))));
 
     ObfuscatedReportDTO dto = assembler.assemble(report);
 

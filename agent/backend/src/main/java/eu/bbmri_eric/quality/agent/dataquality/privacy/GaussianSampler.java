@@ -4,7 +4,10 @@ import eu.bbmri_eric.quality.agent.settings.NoiseMechanism;
 import java.util.Objects;
 import java.util.random.RandomGenerator;
 
-/** Gaussian sampler for (ε, δ)-differential privacy with ε in (0, 1]. Returns unclamped draws. */
+/**
+ * Gaussian sampler for (ε, δ)-differential privacy; ε above 1 is capped at 1, which adds more
+ * noise, never less.
+ */
 public final class GaussianSampler implements NoiseSampler {
 
   private final RandomGenerator random;
@@ -24,13 +27,14 @@ public final class GaussianSampler implements NoiseSampler {
 
   @Override
   public double sample(int count, double epsilon, double sensitivity) {
-    if (!(epsilon > 0 && epsilon <= 1.0)) {
-      throw new IllegalArgumentException("Epsilon must be in (0, 1], got: " + epsilon);
+    if (!(epsilon > 0)) {
+      throw new IllegalArgumentException("Epsilon must be positive, got: " + epsilon);
     }
     if (!(sensitivity > 0)) {
       throw new IllegalArgumentException("Sensitivity must be positive, got: " + sensitivity);
     }
-    return count + random.nextGaussian() * standardDeviation(epsilon, delta, sensitivity);
+    return count
+        + random.nextGaussian() * standardDeviation(Math.min(epsilon, 1.0), delta, sensitivity);
   }
 
   @Override

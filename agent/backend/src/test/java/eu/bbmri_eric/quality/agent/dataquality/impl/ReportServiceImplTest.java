@@ -75,11 +75,11 @@ class ReportServiceImplTest {
     testReport.setObfuscatedNumberOfEntities(1000);
     testReport.setStatus(ReportStatus.GENERATED);
 
-    addResultToReport(testReport, "Check 1", 1L, 150, 155.5, null);
-    addResultToReport(testReport, "Check 2", 1L, 75, 73.2, null);
-    addResultToReport(testReport, "Check 3", 1L, 5, 0.0, null);
-    addResultToReport(testReport, "Check 4", 2L, 200, 205.8, "stratum_A");
-    addResultToReport(testReport, "Check 5", 2L, 8, 0.0, "stratum_B");
+    addResultToReport(testReport, "Check 1", 1L, 150, 155.5);
+    addResultToReport(testReport, "Check 2", 1L, 75, 73.2);
+    addResultToReport(testReport, "Check 3", 1L, 5, 0.0);
+    addResultToReport(testReport, "Check 4", 2L, 200, 205.8);
+    addResultToReport(testReport, "Check 5", 2L, 8, 0.0);
 
     testReport = reportRepository.save(testReport);
   }
@@ -92,14 +92,8 @@ class ReportServiceImplTest {
   }
 
   private void addResultToReport(
-      Report report,
-      String checkName,
-      Long checkId,
-      Integer rawValue,
-      Double obfuscatedValue,
-      String stratum) {
-    Result result =
-        new Result(checkName, checkId, rawValue, obfuscatedValue, 10, 30, 1.0, null, stratum);
+      Report report, String checkName, Long checkId, Integer rawValue, Double obfuscatedValue) {
+    Result result = new Result(checkName, checkId, rawValue, obfuscatedValue, 10, 30, 1.0, null);
     report.addResult(result);
   }
 
@@ -247,7 +241,7 @@ class ReportServiceImplTest {
       report.setObfuscatedNumberOfEntities(120);
       report.setStatus(ReportStatus.GENERATED);
 
-      addResultToReport(report, "Test Check", 1L, 50, 60.0, null);
+      addResultToReport(report, "Test Check", 1L, 50, 60.0);
       Report savedReport = reportRepository.save(report);
 
       ObfuscatedReportDTO reportDTO = reportService.getObfuscatedById(savedReport.getId());
@@ -274,7 +268,7 @@ class ReportServiceImplTest {
       report.setNumberOfEntities(0);
       report.setObfuscatedNumberOfEntities(0);
       report.setStatus(ReportStatus.GENERATED);
-      addResultToReport(report, "Test Check", 1L, 0, 0.0, null);
+      addResultToReport(report, "Test Check", 1L, 0, 0.0);
       Report savedReport = reportRepository.save(report);
 
       ObfuscatedReportDTO reportDTO = reportService.getObfuscatedById(savedReport.getId());
@@ -289,7 +283,7 @@ class ReportServiceImplTest {
       Report report = new Report();
       report.setNumberOfEntities(0);
       report.setStatus(ReportStatus.GENERATED);
-      addResultToReport(report, "Test Check", 1L, null, null, null);
+      addResultToReport(report, "Test Check", 1L, null, null);
       Report savedReport = reportRepository.save(report);
 
       ObfuscatedReportDTO reportDTO = reportService.getObfuscatedById(savedReport.getId());
@@ -307,7 +301,7 @@ class ReportServiceImplTest {
       report.setObfuscatedNumberOfEntities(700);
       report.setObfuscatedNumberOfSecondaryEntities(1290);
       report.setStatus(ReportStatus.GENERATED);
-      addResultToReport(report, "Test Check", 1L, null, null, null);
+      addResultToReport(report, "Test Check", 1L, null, null);
       Report savedReport = reportRepository.save(report);
       ObfuscatedReportDTO reportDTO = reportService.getObfuscatedById(savedReport.getId());
       assertThat(reportDTO.getTotalPatients()).isEqualTo(700);
@@ -324,7 +318,7 @@ class ReportServiceImplTest {
       report.setNumberOfEntities(678);
       report.setNumberOfSecondaryEntities(1273);
       report.setStatus(ReportStatus.GENERATED);
-      addResultToReport(report, "Test Check", 1L, null, null, null);
+      addResultToReport(report, "Test Check", 1L, null, null);
       Report savedReport = reportRepository.save(report);
       ObfuscatedReportDTO reportDTO = reportService.getObfuscatedById(savedReport.getId());
       assertThat(reportDTO.getTotalPatients()).isNull();
@@ -370,20 +364,6 @@ class ReportServiceImplTest {
 
       String hash = reportDTO.getResults().getFirst().getHash();
       assertThat(hash).matches("[a-f0-9]{64}");
-    }
-
-    @Test
-    @DisplayName("should append stratum to hash when present")
-    void shouldAppendStratumToHash() {
-      ObfuscatedReportDTO reportDTO = reportService.getObfuscatedById(testReport.getId());
-
-      QualityCheckResultDTO check4 = reportDTO.getResults().get(3);
-      assertThat(check4.getHash()).contains("stratum_A");
-      assertThat(check4.getHash()).matches(".+ \\(stratum_A\\)");
-
-      QualityCheckResultDTO check5 = reportDTO.getResults().get(4);
-      assertThat(check5.getHash()).contains("stratum_B");
-      assertThat(check5.getHash()).matches(".+ \\(stratum_B\\)");
     }
 
     @Test
@@ -441,7 +421,7 @@ class ReportServiceImplTest {
     void shouldReturnZeroWhenNumberOfEntitiesIsNull() {
       Report report = new Report();
       report.setStatus(ReportStatus.GENERATED);
-      addResultToReport(report, "Check with null entities", 1L, 50, 25.0, null);
+      addResultToReport(report, "Check with null entities", 1L, 50, 25.0);
       report = reportRepository.save(report);
 
       ObfuscatedReportDTO reportDTO = reportService.getObfuscatedById(report.getId());
@@ -456,7 +436,7 @@ class ReportServiceImplTest {
       Report report = new Report();
       report.setNumberOfEntities(1000);
       report.setStatus(ReportStatus.GENERATED);
-      addResultToReport(report, "Check with null obfuscated value", 1L, null, null, null);
+      addResultToReport(report, "Check with null obfuscated value", 1L, null, null);
       report = reportRepository.save(report);
       ObfuscatedReportDTO reportDTO = reportService.getObfuscatedById(report.getId());
       assertThat(reportDTO.getResults()).hasSize(1);
