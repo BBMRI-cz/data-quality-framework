@@ -65,6 +65,7 @@ export default defineConfig({
                                 {text: 'Privacy Configuration', link: '/user/privacy-configuration'},
                                 {text: 'Quality Checks', link: '/user/quality-checks'},
                                 {text: 'Manifests', link: '/user/manifests'},
+                                {text: 'MCP Server', link: '/user/mcp'},
                             ]
                         },
                         {
