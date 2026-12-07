@@ -114,9 +114,10 @@ biobank data needs some practical compromises to stay useful. These are the ones
   single patients arrive or leave.
 - **Some counts can move by more than one per patient.** The protection assumes that one patient changes each count
   by at most one. Two built-in values rely on assumptions instead: the sample total assumes at most 20 samples per
-  patient, and the duplicate-identifier check can move by more than one when one patient has several identifiers that
-  collide with other patients. Patients outside these assumptions are less protected. All other built-in checks, and
-  SQL checks, count each patient once.
+  patient, and the duplicate-identifier check counts every patient in a collision. Adding one patient whose identifier
+  matches another patient's identifier therefore raises the count by two, even when both patients have only one
+  identifier; several colliding identifiers can raise it further. Patients outside these assumptions are less
+  protected. All other built-in checks, and SQL checks, count each patient once.
 - **The checks themselves must be trustworthy.** Noise protects the result of a check, not its intent. The guarantee
   assumes honest checks on this site's own data: it holds for approved checks that count patients here. A check
   written to single out one person (for example "count all patients if patient X has diagnosis Y") can defeat the

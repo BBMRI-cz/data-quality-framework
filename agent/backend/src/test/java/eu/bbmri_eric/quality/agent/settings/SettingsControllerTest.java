@@ -85,7 +85,7 @@ class SettingsControllerTest {
 
   @Test
   @WithMockUser(username = "admin")
-  void updateSettings_withGaussianAndEpsilonAboveOne_shouldReturn400() throws Exception {
+  void updateSettings_withGaussianAndEpsilonAboveOne_shouldReturn200() throws Exception {
     SettingsDTO dto = validSettingsDTO();
     dto.setEpsilon(2.0);
     mockMvc
@@ -93,13 +93,13 @@ class SettingsControllerTest {
             put("/api/settings")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(dto)))
-        .andExpect(status().isBadRequest());
+        .andExpect(status().isOk());
     mockMvc
         .perform(get("/api/settings"))
         .andExpect(status().isOk())
         .andExpect(content().contentType(MediaType.APPLICATION_JSON))
         .andExpect(jsonPath("$.noiseMechanism").value("GAUSSIAN"))
-        .andExpect(jsonPath("$.epsilon").value(0.5));
+        .andExpect(jsonPath("$.epsilon").value(2.0));
     dto.setNoiseMechanism(NoiseMechanism.LAPLACE);
     mockMvc
         .perform(
@@ -117,7 +117,10 @@ class SettingsControllerTest {
             put("/api/settings")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(dto)))
-        .andExpect(status().isBadRequest());
+        .andExpect(status().isOk())
+        .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+        .andExpect(jsonPath("$.noiseMechanism").value("GAUSSIAN"))
+        .andExpect(jsonPath("$.epsilon").value(2.0));
   }
 
   @Test

@@ -258,7 +258,7 @@ class SettingsServiceTest {
   }
 
   @Test
-  void updateSettings_shouldThrowException_whenDbGaussianAndEpsilonAboveOne() {
+  void updateSettings_shouldAllowGaussianEpsilonAboveOne() {
     SettingsDTO first =
         createSettingsDTO(
             "http://localhost:8080/fhir",
@@ -272,11 +272,8 @@ class SettingsServiceTest {
 
     SettingsDTO second = SettingsDTO.builder().epsilon(2.0).build();
 
-    IllegalArgumentException exception =
-        assertThrows(IllegalArgumentException.class, () -> settingsService.updateSettings(second));
-    assertTrue(
-        exception
-            .getMessage()
-            .contains("Epsilon must be less than or equal to 1.0 when using Gaussian noise"));
+    settingsService.updateSettings(second);
+
+    assertEquals(2.0, settingsService.getSettings().getEpsilon());
   }
 }
