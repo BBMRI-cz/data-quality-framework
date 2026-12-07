@@ -1,6 +1,7 @@
 package eu.bbmri_eric.quality.server.mcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -13,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -59,6 +61,7 @@ class McpServerIntegrationTest {
   @Autowired private CategoryService categoryService;
 
   private String token;
+  private final AtomicInteger agentIpCounter = new AtomicInteger();
 
   @BeforeAll
   void login() throws Exception {
@@ -126,15 +129,22 @@ class McpServerIntegrationTest {
   @Test
   void updateQualityCheck_checkSchema_requiresOnlyCoreFields() throws Exception {
     JsonNode tools = rpc("tools/list", Map.of()).get("result").get("tools");
+    assertNotNull(tools);
     JsonNode checkSchema = null;
     for (JsonNode tool : tools) {
       if ("update_quality_check".equals(tool.get("name").asText())) {
-        checkSchema = tool.get("inputSchema").get("properties").get("check");
+        JsonNode inputSchema = tool.get("inputSchema");
+        assertNotNull(inputSchema);
+        JsonNode properties = inputSchema.get("properties");
+        assertNotNull(properties);
+        checkSchema = properties.get("check");
       }
     }
-    assertThat(checkSchema).isNotNull();
+    assertNotNull(checkSchema);
+    JsonNode requiredNode = checkSchema.get("required");
+    assertNotNull(requiredNode);
     List<String> required = new ArrayList<>();
-    checkSchema.get("required").forEach(node -> required.add(node.asText()));
+    requiredNode.forEach(node -> required.add(node.asText()));
     assertThat(required).containsExactlyInAnyOrder("name", "warningThreshold", "errorThreshold");
   }
 
@@ -147,6 +157,18 @@ class McpServerIntegrationTest {
   void createCategory_withoutArguments_fails() throws Exception {
     JsonNode result = toolResult("create_category", Map.of());
     assertThat(result.path("isError").asBoolean(false)).isTrue();
+  }
+
+  @Test
+  void updateAgentStatus_withoutStatus_failsWithoutChanging() throws Exception {
+    String agentId = UUID.randomUUID().toString();
+    registerAgent(agentId);
+
+    JsonNode result = toolResult("update_agent_status", Map.of("id", agentId));
+
+    assertThat(result.path("isError").asBoolean(false)).isTrue();
+    String status = json(toolText("get_agent", Map.of("id", agentId))).get("status").asText();
+    assertThat(status).isEqualTo("PENDING");
   }
 
   @Test
@@ -263,6 +285,11 @@ class McpServerIntegrationTest {
     mockMvc
         .perform(
             post("/api/v1/agents")
+                .with(
+                    request -> {
+                      request.setRemoteAddr("127.0.0." + agentIpCounter.incrementAndGet());
+                      return request;
+                    })
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of("id", agentId))))
         .andExpect(status().isCreated());

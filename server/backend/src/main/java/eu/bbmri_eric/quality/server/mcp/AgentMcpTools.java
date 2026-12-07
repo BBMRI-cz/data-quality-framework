@@ -6,7 +6,9 @@ import eu.bbmri_eric.quality.server.dataquality.domain.AgentStatus;
 import eu.bbmri_eric.quality.server.dataquality.dto.AgentDTO;
 import eu.bbmri_eric.quality.server.dataquality.dto.AgentUpdateRequest;
 import eu.bbmri_eric.quality.server.dataquality.dto.GroupDTO;
+import jakarta.validation.ConstraintViolationException;
 import java.util.List;
+import java.util.Set;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -88,6 +90,9 @@ class AgentMcpTools {
       @McpToolParam(description = "UUID of the agent") String id,
       @McpToolParam(description = "New status: PENDING, ACTIVE or INACTIVE") AgentStatus status) {
     accessGuard.requireAdmin();
+    if (status == null) {
+      throw new ConstraintViolationException("Required argument is missing", Set.of());
+    }
     return agentService.update(new AgentUpdateRequest(null, status), id);
   }
 }
