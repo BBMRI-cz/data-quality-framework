@@ -367,16 +367,6 @@ class ReportServiceImplTest {
     }
 
     @Test
-    @DisplayName("should not append stratum when null")
-    void shouldNotAppendStratumWhenNull() {
-      ObfuscatedReportDTO reportDTO = reportService.getObfuscatedById(testReport.getId());
-
-      QualityCheckResultDTO check1 = reportDTO.getResults().getFirst();
-      assertThat(check1.getHash()).doesNotContain("(");
-      assertThat(check1.getHash()).doesNotContain(")");
-    }
-
-    @Test
     @DisplayName("should use same hash for same check ID")
     void shouldUseSameHashForSameCheckId() {
       ObfuscatedReportDTO reportDTO = reportService.getObfuscatedById(testReport.getId());
@@ -394,12 +384,10 @@ class ReportServiceImplTest {
     void shouldUseDifferentHashForDifferentCheckIds() {
       ObfuscatedReportDTO reportDTO = reportService.getObfuscatedById(testReport.getId());
 
-      String hash1Base = reportDTO.getResults().getFirst().getHash();
-      String hash4WithStratum = reportDTO.getResults().get(3).getHash();
+      String hash1 = reportDTO.getResults().getFirst().getHash();
+      String hash4 = reportDTO.getResults().get(3).getHash();
 
-      String hash4Base = hash4WithStratum.replaceAll(" \\(.*\\)", "");
-
-      assertThat(hash1Base).isNotEqualTo(hash4Base);
+      assertThat(hash1).isNotEqualTo(hash4);
     }
   }
 
