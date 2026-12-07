@@ -47,11 +47,11 @@ class AgentStatusMcpTools {
     try {
       return toHealthDTO(dataStoreFactory.resolveDataStore().checkHealth());
     } catch (Exception e) {
-      return new DatabaseHealthDTO(DBStatus.DOWN, e.getMessage(), null);
+      return new DatabaseHealthDTO(DBStatus.DOWN, redactConfiguredUrls(e.getMessage()), null);
     }
   }
 
-  private static DatabaseHealthDTO toHealthDTO(JSONObject health) {
+  private DatabaseHealthDTO toHealthDTO(JSONObject health) {
     if ("UP".equals(health.optString("status"))) {
       Object details = health.opt("details");
       String detailsText =
@@ -60,7 +60,23 @@ class AgentStatusMcpTools {
     }
     JSONObject details = health.optJSONObject("details");
     String error = details == null ? null : details.optString("error", null);
-    return new DatabaseHealthDTO(DBStatus.DOWN, error, null);
+    return new DatabaseHealthDTO(DBStatus.DOWN, redactConfiguredUrls(error), null);
+  }
+
+  /** Replaces any configured data-source URL found in the text with its sanitized form. */
+  private String redactConfiguredUrls(String text) {
+    if (text == null) {
+      return text;
+    }
+    SettingsDTO settings = settingsService.getSettings();
+    String redacted = text;
+    for (String url :
+        new String[] {settings.getFhirUrl(), settings.getSqlUrl(), settings.getOmicsboxUrl()}) {
+      if (url != null && !url.isBlank()) {
+        redacted = redacted.replace(url, sanitizeUrl(url));
+      }
+    }
+    return redacted;
   }
 
   /** Returns the agent settings with secrets redacted. */
