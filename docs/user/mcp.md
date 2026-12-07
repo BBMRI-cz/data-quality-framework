@@ -1,9 +1,9 @@
 # MCP Server
 
-The Data Quality Agent can expose its functionality as an [MCP](https://modelcontextprotocol.io)
-(Model Context Protocol) server. AI assistants that speak MCP (for example Claude or other MCP
-clients) can then list and manage quality checks, look at reports and check the agent's health
-through a single endpoint, using the same account and permissions as the web UI.
+The Data Quality Agent and the central Data Quality Server can expose their functionality as an
+[MCP](https://modelcontextprotocol.io) (Model Context Protocol) server. AI assistants that speak MCP
+(for example Claude or other MCP clients) can then list and manage quality checks, look at reports
+and check status through a single endpoint, using the same account and permissions as the web UI.
 
 ## Enabling the MCP server
 
@@ -92,4 +92,31 @@ curl -X POST https://<your-agent>/mcp \
 
 ## Central server
 
-The central Data Quality Server does not offer an MCP endpoint yet; only agents do.
+The central Data Quality Server exposes an MCP endpoint the same way: enable it with
+`APP_MCP_ENABLED=true` on the server and restart it. When disabled, `/mcp` returns `404`.
+
+* Endpoint: `https://<your-server>/mcp` (stateless Streamable HTTP, as above)
+* Authentication: a login token from `POST /api/auth/login` or an OIDC access token, sent as a
+  bearer header. Requests require the **Human user** or **Admin** role; write tools additionally
+  require the **Admin** role.
+
+| Tool                           | Type                        | Description                                                        |
+|:-------------------------------|:----------------------------|:-------------------------------------------------------------------|
+| `list_quality_checks`          | read                        | Lists quality checks with thresholds and versions.                  |
+| `get_quality_check`            | read                        | Gets one quality check including all its versions.                  |
+| `create_quality_check`         | write, admin                | Creates a quality check (without versions).                         |
+| `update_quality_check`         | write, destructive, admin   | Updates a quality check, overwriting all of its fields.             |
+| `create_quality_check_version` | write, admin                | Adds a new immutable version (query and type) to a quality check.   |
+| `list_categories`              | read                        | Lists quality check categories.                                     |
+| `create_category`              | write, admin                | Creates a quality check category.                                   |
+| `list_agents`                  | read                        | Lists registered agents.                                            |
+| `get_agent`                    | read                        | Gets one agent with its interactions and groups.                    |
+| `list_groups`                  | read                        | Lists agent groups.                                                 |
+| `update_agent_status`          | write, destructive, admin   | Sets an agent's status; `ACTIVE` approves a newly registered agent. |
+| `list_reports`                 | read                        | Lists submitted reports, optionally restricted to one agent.        |
+| `get_report`                   | read                        | Gets one report with its per-check results.                         |
+| `get_counts`                   | read                        | Returns the number of registered agents and stored reports.         |
+
+Report values on the server are obfuscated: per-check result values are noisy ratios in 0-1
+(e.g. 0.42 = 42 % of patients) and totalPatients/totalSamples are obfuscated counts; the server
+never sees raw counts.

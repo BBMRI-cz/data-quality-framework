@@ -4,11 +4,15 @@ import static org.springframework.security.config.http.SessionCreationPolicy.STA
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationManagerResolver;
+import org.springframework.security.authorization.AuthorityAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -18,6 +22,7 @@ import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -43,7 +48,8 @@ class SecurityConfig {
   }
 
   @Bean
-  SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+  SecurityFilterChain securityFilterChain(
+      HttpSecurity http, @Value("${app.mcp.enabled:false}") boolean mcpEnabled) throws Exception {
     http.csrf(AbstractHttpConfigurer::disable)
         .anonymous(AbstractHttpConfigurer::disable)
         .cors(Customizer.withDefaults())
@@ -141,6 +147,8 @@ class SecurityConfig {
                         "/api/swagger-ui/**",
                         "/api/api-docs/**")
                     .permitAll()
+                    .requestMatchers("/mcp", "/mcp/**")
+                    .access(mcpAuthorizationManager(mcpEnabled))
                     .requestMatchers("/api/**")
                     .denyAll() // default deny for all API paths
                     .requestMatchers("/**")
@@ -154,6 +162,15 @@ class SecurityConfig {
                             response.sendError(HttpServletResponse.SC_FORBIDDEN, "Forbidden"))
                     .authenticationEntryPoint(authenticationEntryPoint));
     return http.build();
+  }
+
+  private static AuthorizationManager<RequestAuthorizationContext> mcpAuthorizationManager(
+      boolean mcpEnabled) {
+    if (mcpEnabled) {
+      return AuthorityAuthorizationManager.hasAnyRole("HUMAN_USER", "ADMIN");
+    }
+    // MCP endpoints are not registered; permit the request so it falls through to the SPA 404
+    return (authentication, context) -> new AuthorizationDecision(true);
   }
 
   @Bean

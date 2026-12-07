@@ -19,7 +19,8 @@ public class QualityCheckUpdateDTO {
   @Size(max = 1000, message = "Description must not exceed 1000 characters")
   @Schema(
       description = "Description of what the check validates",
-      example = "Validates that patient count is within expected range")
+      example = "Validates that patient count is within expected range",
+      requiredMode = Schema.RequiredMode.NOT_REQUIRED)
   private String description;
 
   @Schema(description = "Threshold value for warnings", example = "0.8")
@@ -28,7 +29,10 @@ public class QualityCheckUpdateDTO {
   @Schema(description = "Threshold value for errors", example = "0.5")
   private double errorThreshold;
 
-  @Schema(description = "Category ID for grouping quality checks", example = "1")
+  @Schema(
+      description = "Category ID for grouping quality checks",
+      example = "1",
+      requiredMode = Schema.RequiredMode.NOT_REQUIRED)
   private Long categoryId;
 
   /** Default constructor for serialization frameworks. */
