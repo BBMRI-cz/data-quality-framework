@@ -13,5 +13,4 @@ public class ReportResultDTO {
   private int errorThreshold;
   private double epsilon;
   private String error;
-  private String stratum;
 }

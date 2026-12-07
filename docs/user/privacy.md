@@ -103,30 +103,34 @@ Differential privacy gives a mathematical guarantee for one report. A system tha
 biobank data needs some practical compromises to stay useful. These are the ones we made:
 
 - **The guarantee is per draw, not lifelong.** Each fresh draw spends a little more of the privacy budget, and there
-  is no yearly limit. A site that refreshes often — manually or with a short scheduled period — accumulates more
-  privacy loss than a site whose published values are left alone.
+  is no yearly limit. The report dialog shows how much was spent in the last 365 days as information only. A site
+  that refreshes often — manually or with a short scheduled period — accumulates more privacy loss than a site whose
+  published values are left alone.
 - **Refreshes are visible, patient-level changes are not.** A value that changes was refreshed (manually or on
   schedule); the value no longer moves when the underlying count moves, so a refreshed value reveals nothing about
   how much the data changed in between. **Residual risk:** the timing of a manual refresh is the admin's decision and
   is visible to the server. It reveals that the site changed something, not a patient's record, as long as refreshes
   follow data fixes. Refresh published values in the report dialog after fixing data problems, rather than after
   single patients arrive or leave.
-- **Some counts can move by more than one per patient.** The protection assumes that one patient changes each count by
-  at most one. That is not true for the duplicate-identifier and invalid-ICD-10 checks, where one patient with many
-  records can move the count by 20 or more, or for the sample total, which assumes at most 20 samples per patient.
-  Patients outside these assumptions are less protected. If you write your own checks, make them count patients,
-  each at most once.
-- **The checks themselves must be trustworthy.** Noise protects the result of a check, not its intent. A check written
-  to single out one person (for example "count all patients if patient X has diagnosis Y") can defeat the protection.
-  The agent therefore shows you every query a manifest adds or changes before installing it; read them, and review
-  your own checks too.
+- **Some counts can move by more than one per patient.** The protection assumes that one patient changes each count
+  by at most one. Two built-in values rely on assumptions instead: the sample total assumes at most 20 samples per
+  patient, and the duplicate-identifier check counts every patient in a collision. Adding one patient whose identifier
+  matches another patient's identifier therefore raises the count by two, even when both patients have only one
+  identifier; several colliding identifiers can raise it further. Patients outside these assumptions are less
+  protected. All other built-in checks, and SQL checks, count each patient once.
+- **The checks themselves must be trustworthy.** Noise protects the result of a check, not its intent. The guarantee
+  assumes honest checks on this site's own data: it holds for approved checks that count patients here. A check
+  written to single out one person (for example "count all patients if patient X has diagnosis Y") can defeat the
+  protection. The agent therefore shows you every query a manifest adds or changes before installing it; read them,
+  and review your own checks too.
 - **Small sites get less useful results.** The noise has the same size everywhere, so it matters more when counts are
   small. If the noisy patient total itself is below the threshold, every check in that report is shown as 0. Read
   that as "too small to report", not as "no problems found".
 - **Settings changes apply gradually.** A reused value keeps the settings it was drawn with (for example the old ε),
   until its next fresh draw. Values that a raised threshold would hide are suppressed straight away.
-- **Rounding hides more than the guarantee promises.** Shares are rounded to whole percent, which at large sites hides
-  most single-patient changes. That is a side effect, not something the guarantee relies on.
+- **Rounding is part of the protection.** Every value is rounded before it is sent: shares to two decimals, totals to
+  whole numbers. This removes tiny digits of the random noise that could otherwise give it away. Rounding never
+  weakens the guarantee.
 
 For stronger protection, lower ε, raise the threshold, and keep only the checks you need. Each of these costs
 accuracy, and every site has to find its own balance. [Privacy Configuration](./privacy-configuration.md) shows what

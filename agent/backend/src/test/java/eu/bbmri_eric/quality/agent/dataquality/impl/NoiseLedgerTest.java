@@ -296,8 +296,8 @@ class NoiseLedgerTest {
     QualityCheck checkA = persistCheck("same query");
     QualityCheck checkB = persistCheck("same query");
     Report report = new Report();
-    Result first = new Result("a", checkA.getId(), 100, null, 80, 50, null, null, null);
-    Result second = new Result("b", checkB.getId(), 100, null, 80, 50, null, null, null);
+    Result first = new Result("a", checkA.getId(), 100, null, 80, 50, null, null);
+    Result second = new Result("b", checkB.getId(), 100, null, 80, 50, null, null);
     report.setResults(new ArrayList<>(List.of(first, second)));
 
     step.execute(report);
@@ -320,8 +320,7 @@ class NoiseLedgerTest {
   private Report reportWithResult(Long checkId, int rawValue) {
     Report report = new Report();
     report.setResults(
-        new ArrayList<>(
-            List.of(new Result("c1", checkId, rawValue, null, 80, 50, null, null, null))));
+        new ArrayList<>(List.of(new Result("c1", checkId, rawValue, null, 80, 50, null, null))));
     return report;
   }
 
@@ -336,8 +335,7 @@ class NoiseLedgerTest {
       Long checkId, Integer rawValue, Integer patients, Integer samples) {
     Report report = new Report();
     report.setResults(
-        new ArrayList<>(
-            List.of(new Result("c1", checkId, rawValue, null, 80, 50, null, null, null))));
+        new ArrayList<>(List.of(new Result("c1", checkId, rawValue, null, 80, 50, null, null))));
     report.setNumberOfEntities(patients);
     report.setNumberOfSecondaryEntities(samples);
     return report;

@@ -19,14 +19,6 @@
         >
           {{ check.checkName }}
         </p>
-        <small
-          v-if="check.stratum"
-          class="text-muted d-block text-truncate"
-          style="font-size: 0.7rem; opacity: 0.6"
-          :title="check.stratum"
-        >
-          {{ check.stratum }}
-        </small>
       </div>
 
       <!-- Main Result Display -->
@@ -98,7 +90,7 @@
   const reportContext = computed(() => ({ numberOfEntities: props.totalEntities }));
 
   const getCheckIdKey = (check) => {
-    return check.checkId + '_' + (check.stratum || 'all');
+    return check.checkId;
   };
 
   const navigateToCheck = () => {

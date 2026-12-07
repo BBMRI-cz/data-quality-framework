@@ -46,8 +46,11 @@ share, the agent ignores them and splits the share equally.
 ## Noise mechanism
 
 Laplace noise suits single counts and gives the plain ε guarantee. Gaussian noise is common in other systems, but here
-it adds about six times more noise for the same ε, requires ε ≤ 1, and weakens the guarantee by δ. The patient and
-sample totals always use Laplace noise.
+it adds about six times more noise for the same ε and weakens the guarantee by δ for every fresh value it draws: a
+report with 17 fresh Gaussian draws has a total δ of at most 17 × δ. Reused values keep the δ of their original draw
+and add no further δ when resent; changing δ affects only future draws. A single value never gets more than ε = 1 with
+Gaussian noise; if a check's share is larger (few checks or a large per-check budget), the agent uses 1, which adds
+more noise. The patient and sample totals always use Laplace noise.
 
 ## Repeated reports
 

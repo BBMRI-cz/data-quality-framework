@@ -63,8 +63,8 @@ class ObfuscationStepTest {
   @Test
   void execute_withAllNonNullRawValues_shouldSetObfuscatedValues() {
     Report report = new Report();
-    Result r1 = new Result("c1", 1L, 100, null, 80, 50, 1.0, null, null);
-    Result r2 = new Result("c2", 2L, 200, null, 150, 100, 1.0, null, null);
+    Result r1 = new Result("c1", 1L, 100, null, 80, 50, 1.0, null);
+    Result r2 = new Result("c2", 2L, 200, null, 150, 100, 1.0, null);
     report.setResults(new ArrayList<>(List.of(r1, r2)));
 
     Report result = step.execute(report);
@@ -77,7 +77,7 @@ class ObfuscationStepTest {
   @Test
   void execute_withNullRawValues_shouldNotSetObfuscatedValues() {
     Report report = new Report();
-    Result r1 = new Result("c1", 1L, null, null, 80, 50, 1.0, null, null);
+    Result r1 = new Result("c1", 1L, null, null, 80, 50, 1.0, null);
     report.setResults(new ArrayList<>(List.of(r1)));
 
     step.execute(report);
@@ -98,9 +98,9 @@ class ObfuscationStepTest {
   @Test
   void execute_withMixedNullAndNonNull_shouldOnlyObfuscateNonNull() {
     Report report = new Report();
-    Result r1 = new Result("c1", 1L, 100, null, 80, 50, 1.0, null, null);
-    Result r2 = new Result("c2", 2L, null, null, 150, 100, 1.0, null, null);
-    Result r3 = new Result("c3", 3L, 300, null, 200, 150, 1.0, null, null);
+    Result r1 = new Result("c1", 1L, 100, null, 80, 50, 1.0, null);
+    Result r2 = new Result("c2", 2L, null, null, 150, 100, 1.0, null);
+    Result r3 = new Result("c3", 3L, 300, null, 200, 150, 1.0, null);
     report.setResults(new ArrayList<>(List.of(r1, r2, r3)));
 
     step.execute(report);
@@ -114,11 +114,26 @@ class ObfuscationStepTest {
   void execute_withSingleResult_shouldUseCheckResultsShareOfEpsilon() {
     settingsService.updateSettings(SettingsDTO.builder().epsilon(1.0).build());
     Report report = new Report();
-    Result r1 = new Result("c1", 1L, 50, null, 40, 30, null, null, null);
+    Result r1 = new Result("c1", 1L, 50, null, 40, 30, null, null);
     report.setResults(new ArrayList<>(List.of(r1)));
     step.execute(report);
     assertThat(r1.getObfuscatedValue()).isNotNull().isNotNegative();
     assertThat(report.getResults().getFirst().getEpsilon()).isEqualTo(0.8);
+  }
+
+  @Test
+  void execute_withGaussianAndPerValueEpsilonAboveOne_capsAndDoesNotThrow() {
+    settingsRepository.save(new Settings("epsilon", "3.0"));
+    settingsRepository.save(new Settings("noiseMechanism", "GAUSSIAN"));
+    Report report = new Report();
+    Result r1 = new Result("c1", 1L, 100, null, 80, 50, null, null);
+    Result r2 = new Result("c2", 2L, 200, null, 150, 100, null, null);
+    report.setResults(new ArrayList<>(List.of(r1, r2)));
+
+    step.execute(report);
+
+    assertThat(r1.getObfuscatedValue()).isNotNull().isNotNegative();
+    assertThat(r2.getObfuscatedValue()).isNotNull().isNotNegative();
   }
 
   @Test
@@ -128,7 +143,7 @@ class ObfuscationStepTest {
     Report report = new Report();
     List<Result> results = new ArrayList<>();
     for (int i = 0; i < 100; i++) {
-      results.add(new Result("c" + i, (long) i, i * 10, null, 80, 50, null, null, null));
+      results.add(new Result("c" + i, (long) i, i * 10, null, 80, 50, null, null));
     }
     report.setResults(results);
 
@@ -145,7 +160,7 @@ class ObfuscationStepTest {
   @Test
   void execute_shouldNotOverwritePreExistingObfuscatedValueWhenRawIsNull() {
     Report report = new Report();
-    Result r1 = new Result("c1", 1L, null, 42.0, 80, 50, 1.0, null, null);
+    Result r1 = new Result("c1", 1L, null, 42.0, 80, 50, 1.0, null);
     report.setResults(new ArrayList<>(List.of(r1)));
     step.execute(report);
     assertThat(r1.getObfuscatedValue()).isEqualTo(42.0);
@@ -160,8 +175,8 @@ class ObfuscationStepTest {
   @Test
   void execute_withPersistedReport_shouldPersistObfuscatedValues() {
     Report report = new Report();
-    Result r1 = new Result("c1", 1L, 100, null, 80, 50, 1.0, null, null);
-    Result r2 = new Result("c2", 2L, 200, null, 150, 100, 1.0, null, null);
+    Result r1 = new Result("c1", 1L, 100, null, 80, 50, 1.0, null);
+    Result r2 = new Result("c2", 2L, 200, null, 150, 100, 1.0, null);
     report.setResults(new ArrayList<>(List.of(r1, r2)));
     report = reportRepository.save(report);
 
@@ -177,7 +192,7 @@ class ObfuscationStepTest {
     settingsService.updateSettings(SettingsDTO.builder().epsilon(0.1).build());
 
     Report report = new Report();
-    Result r1 = new Result("c1", 1L, 100, null, 80, 50, 1.0, null, null);
+    Result r1 = new Result("c1", 1L, 100, null, 80, 50, 1.0, null);
     report.setResults(new ArrayList<>(List.of(r1)));
 
     // The smallest allowed epsilon still produces a valid noisy value; ε = 0 can no longer be
@@ -193,8 +208,8 @@ class ObfuscationStepTest {
     settingsService.updateSettings(SettingsDTO.builder().epsilon(10.0).build());
 
     Report report = new Report();
-    Result r1 = new Result("c1", 1L, 100, null, 80, 50, 1.0, null, null);
-    Result r2 = new Result("c2", 2L, 100, null, 150, 100, 1.0, null, null);
+    Result r1 = new Result("c1", 1L, 100, null, 80, 50, 1.0, null);
+    Result r2 = new Result("c2", 2L, 100, null, 150, 100, 1.0, null);
     report.setResults(new ArrayList<>(List.of(r1, r2)));
 
     step.execute(report);
@@ -207,7 +222,7 @@ class ObfuscationStepTest {
     settingsService.updateSettings(SettingsDTO.builder().epsilon(10.0).build());
 
     Report report = new Report();
-    Result r1 = new Result("c1", 1L, 100, null, 80, 50, 1.0, null, null);
+    Result r1 = new Result("c1", 1L, 100, null, 80, 50, 1.0, null);
     report.setResults(new ArrayList<>(List.of(r1)));
 
     step.execute(report);
@@ -228,8 +243,8 @@ class ObfuscationStepTest {
     qualityCheckRepository.save(check2);
 
     Report report = new Report();
-    Result r1 = new Result("c1", check1.getId(), 100, null, 80, 50, null, null, null);
-    Result r2 = new Result("c2", check2.getId(), 200, null, 150, 100, null, null, null);
+    Result r1 = new Result("c1", check1.getId(), 100, null, 80, 50, null, null);
+    Result r2 = new Result("c2", check2.getId(), 200, null, 150, 100, null, null);
     report.setResults(new ArrayList<>(List.of(r1, r2)));
 
     step.execute(report);
@@ -253,8 +268,8 @@ class ObfuscationStepTest {
     qualityCheckRepository.save(check2);
 
     Report report = new Report();
-    Result r1 = new Result("c1", check1.getId(), 100, null, 80, 50, null, null, null);
-    Result r2 = new Result("c2", check2.getId(), 200, null, 150, 100, null, null, null);
+    Result r1 = new Result("c1", check1.getId(), 100, null, 80, 50, null, null);
+    Result r2 = new Result("c2", check2.getId(), 200, null, 150, 100, null, null);
     report.setResults(new ArrayList<>(List.of(r1, r2)));
 
     step.execute(report);
@@ -272,8 +287,8 @@ class ObfuscationStepTest {
     qualityCheckRepository.save(check1);
 
     Report report = new Report();
-    Result r1 = new Result("c1", check1.getId(), 100, null, 80, 50, null, null, null);
-    Result r2 = new Result("c2", 999L, 200, null, 150, 100, null, null, null);
+    Result r1 = new Result("c1", check1.getId(), 100, null, 80, 50, null, null);
+    Result r2 = new Result("c2", 999L, 200, null, 150, 100, null, null);
     report.setResults(new ArrayList<>(List.of(r1, r2)));
 
     step.execute(report);
@@ -295,8 +310,8 @@ class ObfuscationStepTest {
     qualityCheckRepository.save(check2);
 
     Report report = new Report();
-    Result r1 = new Result("c1", check1.getId(), 100, null, 80, 50, null, null, null);
-    Result r2 = new Result("c2", check2.getId(), 200, null, 150, 100, null, null, null);
+    Result r1 = new Result("c1", check1.getId(), 100, null, 80, 50, null, null);
+    Result r2 = new Result("c2", check2.getId(), 200, null, 150, 100, null, null);
     report.setResults(new ArrayList<>(List.of(r1, r2)));
 
     step.execute(report);
@@ -318,8 +333,8 @@ class ObfuscationStepTest {
     qualityCheckRepository.save(check2);
 
     Report report = new Report();
-    Result r1 = new Result("c1", check1.getId(), 100, null, 80, 50, null, null, null);
-    Result r2 = new Result("c2", check2.getId(), 200, null, 150, 100, null, null, null);
+    Result r1 = new Result("c1", check1.getId(), 100, null, 80, 50, null, null);
+    Result r2 = new Result("c2", check2.getId(), 200, null, 150, 100, null, null);
     report.setResults(new ArrayList<>(List.of(r1, r2)));
 
     step.execute(report);
@@ -339,8 +354,8 @@ class ObfuscationStepTest {
     qualityCheckRepository.save(check1);
 
     Report report = new Report();
-    Result r1 = new Result("c1", check1.getId(), 100, null, 80, 50, null, null, null);
-    Result r2 = new Result("c2", 999L, 200, null, 150, 100, null, null, null);
+    Result r1 = new Result("c1", check1.getId(), 100, null, 80, 50, null, null);
+    Result r2 = new Result("c2", 999L, 200, null, 150, 100, null, null);
     report.setResults(new ArrayList<>(List.of(r1, r2)));
 
     // Preferences exactly equal to the whole check budget (0.8 of the report ε) are ignored:
@@ -359,7 +374,7 @@ class ObfuscationStepTest {
     givenPreviousResultRelease(check, 100, 95.5, 0.5);
 
     Report report = new Report();
-    Result current = new Result("c1", check.getId(), 100, null, 80, 50, null, null, null);
+    Result current = new Result("c1", check.getId(), 100, null, 80, 50, null, null);
     report.setResults(new ArrayList<>(List.of(current)));
 
     step.execute(report);
@@ -374,7 +389,7 @@ class ObfuscationStepTest {
     givenPreviousResultRelease(check, 100, 95.5, 0.5);
 
     Report report = new Report();
-    Result current = new Result("c1", check.getId(), 103, null, 80, 50, null, null, null);
+    Result current = new Result("c1", check.getId(), 103, null, 80, 50, null, null);
     report.setResults(new ArrayList<>(List.of(current)));
 
     step.execute(report);
@@ -395,7 +410,7 @@ class ObfuscationStepTest {
     givenPreviousResultRelease(check, 100, 95.5, 0.5);
 
     Report report = new Report();
-    Result current = new Result("c1", check.getId(), 105, null, 80, 50, null, null, null);
+    Result current = new Result("c1", check.getId(), 105, null, 80, 50, null, null);
     report.setResults(new ArrayList<>(List.of(current)));
 
     step.execute(report);
@@ -416,7 +431,7 @@ class ObfuscationStepTest {
     givenPreviousResultRelease(check, 100, 95.5, 0.5);
 
     Report report = new Report();
-    Result current = new Result("c1", check.getId(), 595, null, 80, 50, null, null, null);
+    Result current = new Result("c1", check.getId(), 595, null, 80, 50, null, null);
     report.setResults(new ArrayList<>(List.of(current)));
 
     step.execute(report);
@@ -437,7 +452,7 @@ class ObfuscationStepTest {
     QualityCheck check = persistCheck("query1");
 
     Report report = new Report();
-    Result current = new Result("c1", check.getId(), 100, null, 80, 50, null, null, null);
+    Result current = new Result("c1", check.getId(), 100, null, 80, 50, null, null);
     report.setResults(new ArrayList<>(List.of(current)));
 
     step.execute(report);
@@ -458,7 +473,7 @@ class ObfuscationStepTest {
     givenPreviousResultRelease(check, 30, 30.0, 0.5);
 
     Report report = new Report();
-    Result current = new Result("c1", check.getId(), 30, null, 80, 50, null, null, null);
+    Result current = new Result("c1", check.getId(), 30, null, 80, 50, null, null);
     report.setResults(new ArrayList<>(List.of(current)));
 
     step.execute(report);
@@ -510,7 +525,7 @@ class ObfuscationStepTest {
     settingsService.updateSettings(SettingsDTO.builder().epsilon(10.0).minThreshold(200).build());
 
     Report report = new Report();
-    Result r1 = new Result("c1", 1L, 100, null, 80, 50, null, null, null);
+    Result r1 = new Result("c1", 1L, 100, null, 80, 50, null, null);
     report.setResults(new ArrayList<>(List.of(r1)));
 
     step.execute(report);
@@ -523,7 +538,7 @@ class ObfuscationStepTest {
     settingsService.updateSettings(SettingsDTO.builder().epsilon(10.0).minThreshold(10).build());
 
     Report report = new Report();
-    Result r1 = new Result("c1", 1L, 100, null, 80, 50, null, null, null);
+    Result r1 = new Result("c1", 1L, 100, null, 80, 50, null, null);
     report.setResults(new ArrayList<>(List.of(r1)));
 
     step.execute(report);
@@ -536,7 +551,7 @@ class ObfuscationStepTest {
     settingsService.updateSettings(SettingsDTO.builder().epsilon(10.0).minThreshold(500).build());
 
     Report report = new Report();
-    Result r1 = new Result("c1", 1L, 300, null, 80, 50, null, null, null);
+    Result r1 = new Result("c1", 1L, 300, null, 80, 50, null, null);
     report.setResults(new ArrayList<>(List.of(r1)));
 
     step.execute(report);
@@ -550,8 +565,8 @@ class ObfuscationStepTest {
         SettingsDTO.builder().epsilon(0.9).noiseMechanism(NoiseMechanism.GAUSSIAN).build());
 
     Report report = new Report();
-    Result r1 = new Result("c1", 1L, 100, null, 80, 50, null, null, null);
-    Result r2 = new Result("c2", 2L, 200, null, 150, 100, null, null, null);
+    Result r1 = new Result("c1", 1L, 100, null, 80, 50, null, null);
+    Result r2 = new Result("c2", 2L, 200, null, 150, 100, null, null);
     report.setResults(new ArrayList<>(List.of(r1, r2)));
 
     Report result = step.execute(report);
@@ -567,8 +582,8 @@ class ObfuscationStepTest {
         SettingsDTO.builder().epsilon(10.0).noiseMechanism(NoiseMechanism.LAPLACE).build());
 
     Report report = new Report();
-    Result r1 = new Result("c1", 1L, 100, null, 80, 50, null, null, null);
-    Result r2 = new Result("c2", 2L, 200, null, 150, 100, null, null, null);
+    Result r1 = new Result("c1", 1L, 100, null, 80, 50, null, null);
+    Result r2 = new Result("c2", 2L, 200, null, 150, 100, null, null);
     report.setResults(new ArrayList<>(List.of(r1, r2)));
 
     Report result = step.execute(report);
@@ -584,7 +599,7 @@ class ObfuscationStepTest {
         SettingsDTO.builder().epsilon(1.0).noiseMechanism(NoiseMechanism.GAUSSIAN).build());
 
     Report report = new Report();
-    Result r1 = new Result("c1", 1L, 100, null, 80, 50, null, null, null);
+    Result r1 = new Result("c1", 1L, 100, null, 80, 50, null, null);
     report.setResults(new ArrayList<>(List.of(r1)));
 
     step.execute(report);

@@ -43,11 +43,21 @@ class NoiseSamplerTest {
   }
 
   @Test
-  void sample_gaussianRejectsEpsilonAboveOne() {
+  void sample_gaussianRejectsNonPositiveEpsilon() {
     GaussianSampler sampler = new GaussianSampler(new SplittableRandom(1), 1e-8);
-    assertThatThrownBy(() -> sampler.sample(100, 1.1, 1))
+    assertThatThrownBy(() -> sampler.sample(100, 0.0, 1))
         .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("Epsilon must be in (0, 1]");
+        .hasMessageContaining("Epsilon must be positive");
+    assertThatThrownBy(() -> sampler.sample(100, Double.NaN, 1))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("Epsilon must be positive");
+  }
+
+  @Test
+  void sample_gaussianEpsilonAboveOneBehavesLikeEpsilonOne() {
+    double atOne = new GaussianSampler(new SplittableRandom(1), 1e-8).sample(100, 1.0, 1);
+    double atThree = new GaussianSampler(new SplittableRandom(1), 1e-8).sample(100, 3.0, 1);
+    assertThat(atThree).isEqualTo(atOne);
   }
 
   @Test

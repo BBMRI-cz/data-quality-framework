@@ -115,7 +115,7 @@ class SettingsAuditIntegrationTest {
   void updateSettings_invalidSettings_doesNotRecordAuditEntry() throws Exception {
     JsonNode loginResponse = login();
     SettingsDTO dto = validSettingsDTO();
-    dto.setEpsilon(2.0);
+    dto.setEpsilon(0.05);
 
     mockMvc
         .perform(
