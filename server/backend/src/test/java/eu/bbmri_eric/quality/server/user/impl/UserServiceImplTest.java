@@ -7,16 +7,21 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
+import eu.bbmri_eric.quality.server.common.dto.PageResponse;
 import eu.bbmri_eric.quality.server.user.AuthenticationContextService;
 import eu.bbmri_eric.quality.server.user.UserRole;
 import eu.bbmri_eric.quality.server.user.domain.User;
+import eu.bbmri_eric.quality.server.user.dto.PasswordChangeRequest;
+import eu.bbmri_eric.quality.server.user.dto.UserCreateDTO;
 import eu.bbmri_eric.quality.server.user.dto.UserDTO;
+import eu.bbmri_eric.quality.server.user.dto.UserFilterDTO;
 import eu.bbmri_eric.quality.server.user.exception.UserNotFoundException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.apache.commons.lang3.NotImplementedException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,13 +31,19 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.modelmapper.ModelMapper;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 /** Unit tests for UserServiceImpl. */
 @ExtendWith(MockitoExtension.class)
 class UserServiceImplTest {
 
   @Mock private UserRepository userRepository;
+  @Mock private PasswordEncoder passwordEncoder;
   @Mock private ModelMapper modelMapper;
   @Mock private AuthenticationContextService authenticationContextService;
   @Mock private EntityManager entityManager;
@@ -237,6 +248,113 @@ class UserServiceImplTest {
 
     assertThrows(
         UserNotFoundException.class, () -> userService.updateRoles(42L, Set.of(UserRole.ADMIN)));
+  }
+
+  @Test
+  @DisplayName("findBySubjectId_withExistingUser_mapsToDto")
+  void findBySubjectId_withExistingUser_mapsToDto() {
+    when(userRepository.findBySubjectId(TEST_SUBJECT_ID)).thenReturn(Optional.of(testUser));
+    when(modelMapper.map(testUser, UserDTO.class)).thenReturn(new UserDTO(TEST_USERNAME, 7L));
+
+    UserDTO result = userService.findBySubjectId(TEST_SUBJECT_ID);
+
+    assertEquals(7L, result.getId());
+    assertEquals(TEST_USERNAME, result.getUsername());
+  }
+
+  @Test
+  @DisplayName("findBySubjectId_withUnknownSubject_throwsUserNotFoundException")
+  void findBySubjectId_withUnknownSubject_throwsUserNotFoundException() {
+    when(userRepository.findBySubjectId("missing")).thenReturn(Optional.empty());
+
+    UserNotFoundException exception =
+        assertThrows(UserNotFoundException.class, () -> userService.findBySubjectId("missing"));
+
+    assertEquals("User not found with subject ID: missing", exception.getMessage());
+  }
+
+  @Test
+  @DisplayName("findAll_mapsEveryUserToDto")
+  void findAll_mapsEveryUserToDto() {
+    User other = new User("other", "subject-2");
+    when(userRepository.findAll()).thenReturn(List.of(testUser, other));
+    when(modelMapper.map(testUser, UserDTO.class)).thenReturn(new UserDTO(TEST_USERNAME, 1L));
+    when(modelMapper.map(other, UserDTO.class)).thenReturn(new UserDTO("other", 2L));
+
+    List<UserDTO> result = userService.findAll();
+
+    assertEquals(List.of(1L, 2L), result.stream().map(UserDTO::getId).toList());
+  }
+
+  @Test
+  @DisplayName("findAllWithFilter_whenOrderNull_queriesAscendingSortById")
+  void findAllWithFilter_whenOrderNull_queriesAscendingSortById() {
+    UserFilterDTO filter = new UserFilterDTO();
+    filter.setPage(2);
+    filter.setSize(5);
+    @SuppressWarnings("unchecked")
+    Page<User> page = mock(Page.class);
+    when(page.getContent()).thenReturn(List.of(testUser));
+    when(page.getNumber()).thenReturn(2);
+    when(page.getSize()).thenReturn(5);
+    when(page.getTotalElements()).thenReturn(11L);
+    when(userRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(page);
+    when(modelMapper.map(testUser, UserDTO.class)).thenReturn(new UserDTO(TEST_USERNAME, 1L));
+
+    PageResponse<UserDTO> result = userService.findAll(filter);
+
+    ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+    verify(userRepository).findAll(any(Specification.class), pageableCaptor.capture());
+    assertEquals(Sort.by(Sort.Direction.ASC, "id"), pageableCaptor.getValue().getSort());
+    assertEquals(2, pageableCaptor.getValue().getPageNumber());
+    assertEquals(1, result.getContent().size());
+    assertEquals(11L, result.getTotalElements());
+  }
+
+  @Test
+  @DisplayName("findAllWithFilter_withUnsupportedSortField_throwsIllegalArgumentException")
+  void findAllWithFilter_withUnsupportedSortField_throwsIllegalArgumentException() {
+    UserFilterDTO filter = new UserFilterDTO();
+    filter.setSort("password");
+
+    IllegalArgumentException exception =
+        assertThrows(IllegalArgumentException.class, () -> userService.findAll(filter));
+
+    assertTrue(exception.getMessage().contains("Unsupported sort field: 'password'"));
+    verify(userRepository, never()).findAll(any(Specification.class), any(Pageable.class));
+  }
+
+  @Test
+  @DisplayName("changePassword_withWrongCurrentPassword_throwsAndKeepsPassword")
+  void changePassword_withWrongCurrentPassword_throwsAndKeepsPassword() {
+    testUser.setPassword("encoded-current");
+    when(authenticationContextService.getCurrentUser()).thenReturn(new UserDTO(TEST_USERNAME, 1L));
+    when(userRepository.findByUsername(TEST_USERNAME)).thenReturn(Optional.of(testUser));
+    when(passwordEncoder.matches("wrong", "encoded-current")).thenReturn(false);
+
+    IllegalArgumentException exception =
+        assertThrows(
+            IllegalArgumentException.class,
+            () ->
+                userService.changePassword(
+                    1L, new PasswordChangeRequest("wrong", "new-pw", "new-pw")));
+
+    assertEquals("Current password is incorrect", exception.getMessage());
+    assertEquals("encoded-current", testUser.getPassword());
+    verify(passwordEncoder, never()).encode(anyString());
+  }
+
+  @Test
+  @DisplayName("notYetImplementedOperations_throwNotImplementedException")
+  void notYetImplementedOperations_throwNotImplementedException() {
+    UserCreateDTO createDto = new UserCreateDTO("name", AGENT_ID);
+    UserDTO updateDto = new UserDTO(TEST_USERNAME, 1L);
+
+    assertThrows(NotImplementedException.class, () -> userService.create(createDto));
+    assertThrows(NotImplementedException.class, () -> userService.update(1L, updateDto));
+    assertThrows(NotImplementedException.class, () -> userService.count());
+    assertThrows(NotImplementedException.class, () -> userService.delete(1L));
+    assertThrows(NotImplementedException.class, () -> userService.exists(1L));
   }
 
   private User adminUser() {

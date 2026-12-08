@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.Signature;
+import java.security.spec.ECGenParameterSpec;
 import java.time.Instant;
 import java.util.Base64;
 import org.junit.jupiter.api.Test;
@@ -103,6 +104,102 @@ class ManifestSignatureVerifierImplTest {
     assertThatCode(
             () -> verifier.verify(TestManifestSigner.toPem(keyPair), version(body, rsaSignature)))
         .doesNotThrowAnyException();
+  }
+
+  @Test
+  void verify_signatureFromAnotherKey_throwsServerCommunicationException() throws Exception {
+    KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
+    generator.initialize(new ECGenParameterSpec("secp256r1"));
+    KeyPair attacker = generator.generateKeyPair();
+    JsonNode body = TestManifestSigner.body("{\"manifest_id\":1}");
+    Signature signer = Signature.getInstance("SHA256withECDSA");
+    signer.initSign(attacker.getPrivate());
+    signer.update(body.toString().getBytes(StandardCharsets.UTF_8));
+
+    assertThatThrownBy(
+            () ->
+                verifier.verify(
+                    TestManifestSigner.publicKeyPem(),
+                    version(body, Base64.getEncoder().encodeToString(signer.sign()))))
+        .isInstanceOf(ServerCommunicationException.class)
+        .hasMessageContaining("invalid signature");
+  }
+
+  @Test
+  void verify_validBase64ButNotAKey_throwsServerCommunicationException() {
+    JsonNode body = TestManifestSigner.body("{\"manifest_id\":1}");
+    String fakePem =
+        "-----BEGIN PUBLIC KEY-----\n"
+            + Base64.getEncoder().encodeToString(new byte[] {1, 2, 3, 4, 5, 6, 7, 8})
+            + "\n-----END PUBLIC KEY-----";
+
+    assertThatThrownBy(() -> verifier.verify(fakePem, version(body, signOf(body))))
+        .isInstanceOf(ServerCommunicationException.class)
+        .hasMessageContaining("not a valid EC or RSA public key");
+  }
+
+  @Test
+  void verify_ec384Key_usesSha384Ecdsa() throws Exception {
+    assertThatCode(() -> verifySignedWithCurve("secp384r1", "SHA384withECDSA"))
+        .doesNotThrowAnyException();
+  }
+
+  @Test
+  void verify_ec521Key_usesSha512Ecdsa() throws Exception {
+    assertThatCode(() -> verifySignedWithCurve("secp521r1", "SHA512withECDSA"))
+        .doesNotThrowAnyException();
+  }
+
+  @Test
+  void verify_sha256SignatureOn384BitKey_rejectedBecauseDigestMustMatchCurve() throws Exception {
+    KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
+    generator.initialize(new ECGenParameterSpec("secp384r1"));
+    KeyPair keyPair = generator.generateKeyPair();
+    JsonNode body = TestManifestSigner.body("{\"manifest_id\":1}");
+    Signature signer = Signature.getInstance("SHA256withECDSA");
+    signer.initSign(keyPair.getPrivate());
+    signer.update(body.toString().getBytes(StandardCharsets.UTF_8));
+
+    assertThatThrownBy(
+            () ->
+                verifier.verify(
+                    TestManifestSigner.toPem(keyPair),
+                    version(body, Base64.getEncoder().encodeToString(signer.sign()))))
+        .isInstanceOf(ServerCommunicationException.class)
+        .hasMessageContaining("invalid signature");
+  }
+
+  @Test
+  void verify_blankSignature_throwsServerCommunicationException() {
+    JsonNode body = TestManifestSigner.body("{\"manifest_id\":1}");
+
+    assertThatThrownBy(
+            () -> verifier.verify(TestManifestSigner.publicKeyPem(), version(body, "  ")))
+        .isInstanceOf(ServerCommunicationException.class)
+        .hasMessageContaining("unsigned");
+  }
+
+  @Test
+  void verify_nullBody_throwsServerCommunicationException() {
+    ManifestVersionDto noBody = new ManifestVersionDto(1L, 2, GENERATED_AT, null, "c2ln", "key");
+
+    assertThatThrownBy(() -> verifier.verify(TestManifestSigner.publicKeyPem(), noBody))
+        .isInstanceOf(ServerCommunicationException.class)
+        .hasMessageContaining("unsigned");
+  }
+
+  private void verifySignedWithCurve(String curve, String signatureAlgorithm) throws Exception {
+    KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
+    generator.initialize(new ECGenParameterSpec(curve));
+    KeyPair keyPair = generator.generateKeyPair();
+    JsonNode body = TestManifestSigner.body("{\"manifest_id\":1}");
+    Signature signer = Signature.getInstance(signatureAlgorithm);
+    signer.initSign(keyPair.getPrivate());
+    signer.update(body.toString().getBytes(StandardCharsets.UTF_8));
+
+    verifier.verify(
+        TestManifestSigner.toPem(keyPair),
+        version(body, Base64.getEncoder().encodeToString(signer.sign())));
   }
 
   private String signOf(JsonNode body) {

@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
+import eu.bbmri_eric.quality.agent.common.dto.FilterDTO.SortOrder;
+import eu.bbmri_eric.quality.agent.common.dto.PageResponse;
+import eu.bbmri_eric.quality.agent.common.exception.EntityNotFoundException;
 import eu.bbmri_eric.quality.agent.dataquality.QualityCheckService;
 import eu.bbmri_eric.quality.agent.dataquality.QualityCheckType;
 import eu.bbmri_eric.quality.agent.dataquality.ReportPipeline;
@@ -16,6 +19,8 @@ import eu.bbmri_eric.quality.agent.dataquality.dto.QualityCheckDTO;
 import eu.bbmri_eric.quality.agent.dataquality.dto.QualityCheckResultDTO;
 import eu.bbmri_eric.quality.agent.dataquality.dto.ReportCreateDTO;
 import eu.bbmri_eric.quality.agent.dataquality.dto.ReportDTO;
+import eu.bbmri_eric.quality.agent.dataquality.dto.ReportFilterDTO;
+import eu.bbmri_eric.quality.agent.dataquality.dto.ReportUpdateDTO;
 import eu.bbmri_eric.quality.agent.dataquality.exception.ReportGenerationInProgressException;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -429,6 +434,145 @@ class ReportServiceImplTest {
       ObfuscatedReportDTO reportDTO = reportService.getObfuscatedById(report.getId());
       assertThat(reportDTO.getResults()).hasSize(1);
       assertThat(reportDTO.getResults().getFirst().getResult()).isNull();
+    }
+  }
+
+  @Nested
+  @DisplayName("Lifecycle")
+  class Lifecycle {
+
+    @Test
+    @DisplayName("should reject updating a missing report")
+    void update_whenReportMissing_throwsEntityNotFound() {
+      ReportUpdateDTO update = new ReportUpdateDTO();
+      update.setStatus(ReportStatus.FAILED);
+
+      assertThatThrownBy(() -> reportService.update(999_999L, update))
+          .isInstanceOf(EntityNotFoundException.class)
+          .hasMessageContaining("999999");
+    }
+
+    @Test
+    @DisplayName("should reject user-driven transitions into GENERATING")
+    void update_toGenerating_throwsIllegalState() {
+      ReportUpdateDTO update = new ReportUpdateDTO();
+      update.setStatus(ReportStatus.GENERATING);
+
+      assertThatThrownBy(() -> reportService.update(testReport.getId(), update))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("pipeline-managed");
+    }
+
+    @Test
+    @DisplayName("should reject reviving a failed report")
+    void update_failedReportToGenerated_throwsIllegalState() {
+      Report failed = new Report();
+      failed.setStatus(ReportStatus.FAILED);
+      Long failedId = reportRepository.save(failed).getId();
+      ReportUpdateDTO update = new ReportUpdateDTO();
+      update.setStatus(ReportStatus.GENERATED);
+
+      assertThatThrownBy(() -> reportService.update(failedId, update))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("cannot be revived");
+    }
+
+    @Test
+    @DisplayName("should reject re-failing an already failed report")
+    void update_failedReportToFailed_throwsIllegalState() {
+      Report failed = new Report();
+      failed.setStatus(ReportStatus.FAILED);
+      Long failedId = reportRepository.save(failed).getId();
+      ReportUpdateDTO update = new ReportUpdateDTO();
+      update.setStatus(ReportStatus.FAILED);
+
+      assertThatThrownBy(() -> reportService.update(failedId, update))
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessageContaining("already failed");
+    }
+
+    @Test
+    @DisplayName("should mark a report as failed and persist the change")
+    void update_toFailed_marksFailed() {
+      ReportUpdateDTO update = new ReportUpdateDTO();
+      update.setStatus(ReportStatus.FAILED);
+
+      ReportDTO updated = reportService.update(testReport.getId(), update);
+
+      assertThat(updated.getStatus()).isEqualTo(ReportStatus.FAILED);
+      assertThat(reportRepository.findById(testReport.getId()).orElseThrow().getStatus())
+          .isEqualTo(ReportStatus.FAILED);
+    }
+
+    @Test
+    @DisplayName("should keep status when the update carries none")
+    void update_withoutStatus_keepsCurrentStatus() {
+      ReportDTO updated = reportService.update(testReport.getId(), new ReportUpdateDTO());
+
+      assertThat(updated.getStatus()).isEqualTo(ReportStatus.GENERATED);
+    }
+
+    @Test
+    @DisplayName("should reject deleting a missing report")
+    void delete_whenReportMissing_throwsEntityNotFound() {
+      assertThatThrownBy(() -> reportService.delete(999_999L))
+          .isInstanceOf(EntityNotFoundException.class)
+          .hasMessageContaining("999999");
+
+      assertThat(reportService.exists(testReport.getId())).isTrue();
+    }
+
+    @Test
+    @DisplayName("should remove an existing report")
+    void delete_existingReport_removesIt() {
+      reportService.delete(testReport.getId());
+
+      assertThat(reportService.exists(testReport.getId())).isFalse();
+    }
+
+    @Test
+    @DisplayName("should reject reading a missing report")
+    void findById_whenReportMissing_throwsEntityNotFound() {
+      assertThatThrownBy(() -> reportService.findById(999_999L))
+          .isInstanceOf(EntityNotFoundException.class)
+          .hasMessageContaining("999999");
+    }
+
+    @Test
+    @DisplayName("should map raw results when reading by id")
+    void findById_mapsResults() {
+      ReportDTO report = reportService.findById(testReport.getId());
+
+      assertThat(report.getResults()).hasSize(5);
+      assertThat(report.getResults().getFirst().getRawValue()).isEqualTo(150);
+    }
+
+    @Test
+    @DisplayName("should reject reading obfuscated data of a missing report")
+    void getObfuscatedById_whenReportMissing_throwsEntityNotFound() {
+      assertThatThrownBy(() -> reportService.getObfuscatedById(999_999L))
+          .isInstanceOf(EntityNotFoundException.class)
+          .hasMessageContaining("999999");
+    }
+
+    @Test
+    @DisplayName("should page reports ordered by the requested property")
+    void findAll_ordersAndPagesByRequestedProperty() {
+      for (int count : new int[] {10, 20}) {
+        Report report = new Report();
+        report.setNumberOfEntities(count);
+        report.setStatus(ReportStatus.GENERATED);
+        reportRepository.save(report);
+      }
+
+      PageResponse<ReportDTO> page =
+          reportService.findAll(new ReportFilterDTO(0, 2, "numberOfEntities", SortOrder.DESC));
+
+      assertThat(page.getContent())
+          .extracting(ReportDTO::getNumberOfEntities)
+          .containsExactly(1000, 20);
+      assertThat(page.getTotalElements()).isGreaterThanOrEqualTo(3);
+      assertThat(page.getPage()).isZero();
     }
   }
 }
