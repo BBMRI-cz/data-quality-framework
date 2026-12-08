@@ -7,12 +7,17 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import eu.bbmri_eric.quality.server.dataquality.domain.Agent;
 import eu.bbmri_eric.quality.server.dataquality.domain.QualityCheck;
 import eu.bbmri_eric.quality.server.dataquality.dto.AgentRegistrationRequest;
+import eu.bbmri_eric.quality.server.dataquality.dto.QualityCheckResultDTO;
+import eu.bbmri_eric.quality.server.dataquality.dto.ReportCreateRequest;
 import eu.bbmri_eric.quality.server.user.impl.UserRepository;
 import eu.bbmri_eric.quality.server.util.IntegrationTest;
 import jakarta.persistence.LockModeType;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -26,11 +31,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.http.MediaType;
 import org.springframework.security.concurrent.DelegatingSecurityContextExecutorService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.security.test.context.support.WithUserDetails;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -40,11 +47,13 @@ class ConcurrencyTest {
 
   private static final Logger log = LoggerFactory.getLogger(ConcurrencyTest.class);
   private static final int THREAD_COUNT = 10;
+  private static final int REPORT_THREAD_COUNT = 4;
   private static final int TIMEOUT_SECONDS = 30;
 
   @Autowired private MockMvc mockMvc;
   @Autowired private JsonMapper objectMapper;
   @Autowired private AgentRepository agentRepository;
+  @Autowired private ReportRepository reportRepository;
   @Autowired private QualityCheckRepository qualityCheckRepository;
   @Autowired private UserRepository userRepository;
   @Autowired private PasswordEncoder passwordEncoder;
@@ -233,6 +242,66 @@ class ConcurrencyTest {
       assertTrue(endLatch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS));
       log.info("Successful reads: {} out of {}", successfulReads.get(), THREAD_COUNT);
       assertEquals(THREAD_COUNT, successfulReads.get());
+    } finally {
+      executorService.shutdown();
+    }
+  }
+
+  @Test
+  @WithUserDetails("admin")
+  void concurrentFirstReportsWithSameNewCheckHash_shouldStoreAllReports() throws Exception {
+    String checkHash =
+        "%s%s"
+            .formatted(
+                UUID.randomUUID().toString().replace("-", ""),
+                UUID.randomUUID().toString().replace("-", ""));
+    List<String> agentIds = new ArrayList<>();
+    for (int i = 0; i < REPORT_THREAD_COUNT; i++) {
+      agentIds.add(agentRepository.save(new Agent(UUID.randomUUID().toString())).getId());
+    }
+    long initialQualityCheckCount = qualityCheckRepository.count();
+
+    CountDownLatch startLatch = new CountDownLatch(1);
+    CountDownLatch endLatch = new CountDownLatch(REPORT_THREAD_COUNT);
+    AtomicInteger successCount = new AtomicInteger(0);
+    ExecutorService executorService =
+        new DelegatingSecurityContextExecutorService(
+            Executors.newFixedThreadPool(REPORT_THREAD_COUNT));
+
+    try {
+      for (String agentId : agentIds) {
+        executorService.submit(
+            () -> {
+              try {
+                startLatch.await();
+                ReportCreateRequest request =
+                    new ReportCreateRequest(
+                        List.of(new QualityCheckResultDTO(checkHash, "Concurrent check", 0.5)));
+                mockMvc
+                    .perform(
+                        post("/api/v1/agents/{agentId}/reports", agentId)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(request)))
+                    .andExpect(status().isCreated());
+                successCount.incrementAndGet();
+              } catch (Exception e) {
+                log.error("Report submission failed", e);
+              } finally {
+                endLatch.countDown();
+              }
+            });
+      }
+
+      startLatch.countDown();
+      assertTrue(endLatch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS));
+
+      assertEquals(REPORT_THREAD_COUNT, successCount.get());
+      for (String agentId : agentIds) {
+        assertEquals(
+            1, reportRepository.findByAgentId(agentId, Pageable.unpaged()).getTotalElements());
+      }
+      assertEquals(initialQualityCheckCount + 1, qualityCheckRepository.count());
+      assertTrue(qualityCheckRepository.findByVersions_Hash(checkHash).isPresent());
     } finally {
       executorService.shutdown();
     }

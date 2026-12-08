@@ -26,6 +26,7 @@ import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -47,6 +48,7 @@ class ReportServiceImpl implements ReportService {
   private final ApplicationEventPublisher eventPublisher;
   private final ModelMapper modelMapper;
   private final SettingService settingService;
+  private final QualityCheckAutoRegistrar qualityCheckAutoRegistrar;
 
   public ReportServiceImpl(
       AgentRepository agentRepository,
@@ -55,7 +57,8 @@ class ReportServiceImpl implements ReportService {
       AuthenticationContextService authenticationContextService,
       ApplicationEventPublisher eventPublisher,
       ModelMapper modelMapper,
-      SettingService settingService) {
+      SettingService settingService,
+      QualityCheckAutoRegistrar qualityCheckAutoRegistrar) {
     this.agentRepository = agentRepository;
     this.reportRepository = reportRepository;
     this.qualityCheckRepository = qualityCheckRepository;
@@ -63,6 +66,7 @@ class ReportServiceImpl implements ReportService {
     this.eventPublisher = eventPublisher;
     this.modelMapper = modelMapper;
     this.settingService = settingService;
+    this.qualityCheckAutoRegistrar = qualityCheckAutoRegistrar;
   }
 
   @Override
@@ -151,15 +155,7 @@ class ReportServiceImpl implements ReportService {
 
   private QualityCheckVersion resolveVersion(String hash, String name) {
     QualityCheck qualityCheck =
-        qualityCheckRepository
-            .findByVersions_Hash(hash)
-            .orElseGet(
-                () -> {
-                  QualityCheck newCheck = new QualityCheck(name, "");
-                  QualityCheckVersion newVersion = new QualityCheckVersion(newCheck, 1, "", hash);
-                  newCheck.addVersion(newVersion);
-                  return qualityCheckRepository.save(newCheck);
-                });
+        qualityCheckRepository.findByVersions_Hash(hash).orElseGet(() -> registerCheck(hash, name));
     return qualityCheck.getVersions().stream()
         .filter(version -> version.getHash().equals(hash))
         .findFirst()
@@ -167,6 +163,20 @@ class ReportServiceImpl implements ReportService {
             () ->
                 new IllegalStateException(
                     "No version with hash '%s' found for quality check".formatted(hash)));
+  }
+
+  private QualityCheck registerCheck(String hash, String name) {
+    try {
+      qualityCheckAutoRegistrar.register(hash, name);
+    } catch (DataIntegrityViolationException e) {
+      logger.debug("Quality check with hash {} was registered concurrently", hash);
+    }
+    return qualityCheckRepository
+        .findByVersions_Hash(hash)
+        .orElseThrow(
+            () ->
+                new IllegalStateException(
+                    "No quality check found for hash '%s' after registration".formatted(hash)));
   }
 
   private void verifyAuthorization(String agentId) {
