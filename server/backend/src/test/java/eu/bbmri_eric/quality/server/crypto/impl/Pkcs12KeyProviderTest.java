@@ -5,11 +5,33 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.bbmri_eric.quality.server.common.EntityNotFoundException;
+import java.io.ByteArrayInputStream;
+import java.io.OutputStream;
+import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.KeyStore;
 import java.security.Signature;
-import java.util.ArrayList;
-import java.util.List;
+import java.security.cert.Certificate;
+import java.security.cert.CertificateFactory;
+import java.security.cert.X509Certificate;
+import java.util.Date;
+import org.bouncycastle.asn1.ASN1EncodableVector;
+import org.bouncycastle.asn1.ASN1Encoding;
+import org.bouncycastle.asn1.ASN1Integer;
+import org.bouncycastle.asn1.DERBitString;
+import org.bouncycastle.asn1.DERNull;
+import org.bouncycastle.asn1.DERSequence;
+import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers;
+import org.bouncycastle.asn1.x500.X500Name;
+import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
+import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
+import org.bouncycastle.asn1.x509.TBSCertificate;
+import org.bouncycastle.asn1.x509.Time;
+import org.bouncycastle.asn1.x509.V3TBSCertificateGenerator;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -24,52 +46,21 @@ class Pkcs12KeyProviderTest {
 
   @BeforeAll
   static void createKeyStores() throws Exception {
-    keyStoreFile = tempDir.resolve("server.p12");
-    certOnlyKeyStoreFile = tempDir.resolve("cert-only.p12");
-    Path certificate = tempDir.resolve("server.cer");
-    runKeytool(
-        "-genkeypair",
-        "-alias",
-        "server",
-        "-keyalg",
-        "RSA",
-        "-keysize",
-        "2048",
-        "-dname",
-        "CN=test",
-        "-validity",
-        "1",
-        "-keystore",
-        keyStoreFile.toString(),
-        "-storetype",
-        "PKCS12",
-        "-storepass",
-        PASSWORD,
-        "-keypass",
-        PASSWORD);
-    runKeytool(
-        "-exportcert",
-        "-alias",
-        "server",
-        "-keystore",
-        keyStoreFile.toString(),
-        "-storepass",
-        PASSWORD,
-        "-file",
-        certificate.toString());
-    runKeytool(
-        "-importcert",
-        "-alias",
-        "certonly",
-        "-noprompt",
-        "-file",
-        certificate.toString(),
-        "-keystore",
-        certOnlyKeyStoreFile.toString(),
-        "-storetype",
-        "PKCS12",
-        "-storepass",
-        PASSWORD);
+    KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+    generator.initialize(2048);
+    KeyPair keyPair = generator.generateKeyPair();
+    X509Certificate certificate = selfSignedCertificate(keyPair);
+
+    KeyStore keyStore = KeyStore.getInstance("PKCS12");
+    keyStore.load(null, null);
+    keyStore.setKeyEntry(
+        "server", keyPair.getPrivate(), PASSWORD.toCharArray(), new Certificate[] {certificate});
+    keyStoreFile = store(keyStore, "server.p12");
+
+    KeyStore certOnly = KeyStore.getInstance("PKCS12");
+    certOnly.load(null, null);
+    certOnly.setCertificateEntry("certonly", certificate);
+    certOnlyKeyStoreFile = store(certOnly, "cert-only.p12");
   }
 
   @Test
@@ -140,13 +131,40 @@ class Pkcs12KeyProviderTest {
     return new Pkcs12KeyProvider(keyStore.toString(), password, alias);
   }
 
-  private static void runKeytool(String... args) throws Exception {
-    List<String> command = new ArrayList<>();
-    command.add(Path.of(System.getProperty("java.home"), "bin", "keytool").toString());
-    command.addAll(List.of(args));
-    Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
-    String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-    int exitCode = process.waitFor();
-    assertEquals(0, exitCode, "keytool failed: " + output);
+  private static Path store(KeyStore keyStore, String fileName) throws Exception {
+    Path file = tempDir.resolve(fileName);
+    try (OutputStream out = Files.newOutputStream(file)) {
+      keyStore.store(out, PASSWORD.toCharArray());
+    }
+    return file;
+  }
+
+  private static X509Certificate selfSignedCertificate(KeyPair keyPair) throws Exception {
+    X500Name name = new X500Name("CN=test");
+    AlgorithmIdentifier signatureAlgorithm =
+        new AlgorithmIdentifier(PKCSObjectIdentifiers.sha256WithRSAEncryption, DERNull.INSTANCE);
+    long now = System.currentTimeMillis();
+    V3TBSCertificateGenerator tbs = new V3TBSCertificateGenerator();
+    tbs.setSerialNumber(new ASN1Integer(BigInteger.ONE));
+    tbs.setIssuer(name);
+    tbs.setSubject(name);
+    tbs.setStartDate(new Time(new Date(now - 60_000)));
+    tbs.setEndDate(new Time(new Date(now + 86_400_000)));
+    tbs.setSignature(signatureAlgorithm);
+    tbs.setSubjectPublicKeyInfo(SubjectPublicKeyInfo.getInstance(keyPair.getPublic().getEncoded()));
+    TBSCertificate tbsCertificate = tbs.generateTBSCertificate();
+
+    Signature signer = Signature.getInstance("SHA256withRSA");
+    signer.initSign(keyPair.getPrivate());
+    signer.update(tbsCertificate.getEncoded(ASN1Encoding.DER));
+    ASN1EncodableVector certificate = new ASN1EncodableVector();
+    certificate.add(tbsCertificate);
+    certificate.add(signatureAlgorithm);
+    certificate.add(new DERBitString(signer.sign()));
+
+    return (X509Certificate)
+        CertificateFactory.getInstance("X.509")
+            .generateCertificate(
+                new ByteArrayInputStream(new DERSequence(certificate).getEncoded()));
   }
 }

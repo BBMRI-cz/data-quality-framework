@@ -24,7 +24,12 @@ class OidcIssuerProviderImplTest {
 
   @Test
   void getIssuerUri_doesNotLoadSettingsUntilFirstAccess() {
+    when(settingService.getOidcSettings()).thenReturn(settings("https://idp.example.test"));
     verifyNoInteractions(settingService);
+
+    provider.getIssuerUri();
+
+    verify(settingService).getOidcSettings();
   }
 
   @Test
