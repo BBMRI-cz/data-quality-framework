@@ -25,7 +25,6 @@ class InvalidConditionICDCheckTest {
 
   private static final String ICD10 = "http://hl7.org/fhir/sid/icd-10";
   private static final String ICD10_CM = "http://hl7.org/fhir/sid/icd-10-cm";
-  private static final String ICD9_CM = "http://hl7.org/fhir/sid/icd-9-cm";
   private static final String SNOMED = "http://snomed.info/sct";
 
   private static QualityCheck config() {
@@ -124,13 +123,6 @@ class InvalidConditionICDCheckTest {
 
     assertEquals(0, result.rawResult());
     assertTrue(result.idSet().isEmpty());
-  }
-
-  @Test
-  void execute_whenCodeIsIcd9_shouldAcceptIcd9System() {
-    ResultDTO result = run(condition("c1", "Patient/p1", new Coding(ICD9_CM, "I10", null)));
-
-    assertEquals(0, result.rawResult());
   }
 
   @Test

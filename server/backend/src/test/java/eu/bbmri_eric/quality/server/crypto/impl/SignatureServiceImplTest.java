@@ -12,6 +12,7 @@ import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.PrivateKey;
 import java.security.PublicKey;
+import java.security.Signature;
 import java.security.SignatureException;
 import org.junit.jupiter.api.Test;
 
@@ -49,7 +50,7 @@ class SignatureServiceImplTest {
 
     byte[] signature = ecSignatureService.sign(data);
 
-    assertTrue(ecSignatureService.verify(data, signature, ecKeyPair.getPublic()));
+    assertTrue(verifyWithJdk("SHA256withECDSA", data, signature, ecKeyPair.getPublic()));
   }
 
   @Test
@@ -70,7 +71,7 @@ class SignatureServiceImplTest {
 
     byte[] signature = service.sign(data);
 
-    assertTrue(service.verify(data, signature, keyPair.getPublic()));
+    assertTrue(verifyWithJdk("SHA256withRSA", data, signature, keyPair.getPublic()));
   }
 
   @Test
@@ -82,12 +83,8 @@ class SignatureServiceImplTest {
     byte[] signature384 = new SignatureServiceImpl(new TestKeyProvider(ec384), "").sign(data);
     byte[] signature521 = new SignatureServiceImpl(new TestKeyProvider(ec521), "").sign(data);
 
-    assertTrue(
-        new SignatureServiceImpl(new TestKeyProvider(ec384), "")
-            .verify(data, signature384, ec384.getPublic()));
-    assertTrue(
-        new SignatureServiceImpl(new TestKeyProvider(ec521), "")
-            .verify(data, signature521, ec521.getPublic()));
+    assertTrue(verifyWithJdk("SHA384withECDSA", data, signature384, ec384.getPublic()));
+    assertTrue(verifyWithJdk("SHA512withECDSA", data, signature521, ec521.getPublic()));
   }
 
   @Test
@@ -128,6 +125,15 @@ class SignatureServiceImplTest {
     assertThrows(
         InvalidKeyException.class,
         () -> mismatched.sign("payload".getBytes(StandardCharsets.UTF_8)));
+  }
+
+  private static boolean verifyWithJdk(
+      String algorithm, byte[] data, byte[] signature, PublicKey publicKey)
+      throws GeneralSecurityException {
+    Signature verifier = Signature.getInstance(algorithm);
+    verifier.initVerify(publicKey);
+    verifier.update(data);
+    return verifier.verify(signature);
   }
 
   private static KeyPair generateRsaKeyPair() {
