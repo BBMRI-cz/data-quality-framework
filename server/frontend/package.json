@@ -21,25 +21,25 @@
     "@codemirror/language": "^6.13.1",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.43.15",
-    "@fontsource/open-sans": "^5.2.7",
-    "@fontsource/source-code-pro": "^5.2.7",
+    "@fontsource/open-sans": "^5.3.0",
+    "@fontsource/source-code-pro": "^5.3.1",
     "@lezer/highlight": "^1.2.5",
-    "@unhead/vue": "^2.1.13",
+    "@unhead/vue": "^3.5.5",
     "axios": "^1.16.0",
-    "bootstrap": "^5.3.3",
-    "bootstrap-icons": "^1.13.1",
+    "bootstrap": "^5.3.9",
+    "bootstrap-icons": "^1.13.2",
     "vue": "^3.5.32",
-    "vue-router": "^5.0.4",
+    "vue-router": "^5.6.1",
     "vue3-oidc": "^1.0.2"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.2",
-    "@vitejs/plugin-vue": "^6.0.6",
-    "eslint": "^9.39.2",
-    "eslint-config-prettier": "^10.1.8",
-    "eslint-plugin-vue": "^10.8.0",
-    "prettier": "^3.8.3",
+    "@eslint/js": "^10.0.1",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-vue": "^10.13.0",
+    "prettier": "^3.10.2",
     "vite": "^8.0.16",
-    "vite-plugin-vue-devtools": "^8.1.1"
+    "vite-plugin-vue-devtools": "^8.2.1"
   }
 }
