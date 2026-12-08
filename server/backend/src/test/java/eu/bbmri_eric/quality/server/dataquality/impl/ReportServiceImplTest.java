@@ -3,9 +3,9 @@ package eu.bbmri_eric.quality.server.dataquality.impl;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -43,6 +43,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.transaction.PlatformTransactionManager;
 
 /** Unit tests for ReportServiceImpl. */
 @ExtendWith(MockitoExtension.class)
@@ -55,7 +56,7 @@ class ReportServiceImplTest {
   @Mock private ApplicationEventPublisher eventPublisher;
   @Mock private ModelMapper modelMapper;
   @Mock private SettingService settingService;
-  @Mock private QualityCheckAutoRegistrar qualityCheckAutoRegistrar;
+  @Mock private PlatformTransactionManager transactionManager;
 
   private ReportServiceImpl reportService;
 
@@ -72,7 +73,7 @@ class ReportServiceImplTest {
             eventPublisher,
             modelMapper,
             settingService,
-            qualityCheckAutoRegistrar);
+            transactionManager);
   }
 
   @Test
@@ -101,7 +102,13 @@ class ReportServiceImplTest {
     assertEquals(AGENT_ID, eventCaptor.getValue().getAgentId());
     verify(agentRepository).saveAndFlush(agent);
     assertEquals(1, agent.getReports().size());
-    verify(qualityCheckAutoRegistrar).register("hash-1", "check");
+    ArgumentCaptor<QualityCheck> savedCheck = ArgumentCaptor.forClass(QualityCheck.class);
+    verify(qualityCheckRepository).saveAndFlush(savedCheck.capture());
+    assertEquals("check", savedCheck.getValue().getName());
+    assertTrue(
+        savedCheck.getValue().getVersions().stream()
+            .anyMatch(version -> "hash-1".equals(version.getHash())));
+    verify(transactionManager).commit(any());
   }
 
   @Test
@@ -111,9 +118,8 @@ class ReportServiceImplTest {
         .thenReturn(agentUser(AGENT_ID, Set.of(UserRole.ADMIN)));
     ReportCreateRequest request =
         new ReportCreateRequest(List.of(new QualityCheckResultDTO("hash-1", "check", 42.0)));
-    doThrow(new DataIntegrityViolationException("concurrent insert"))
-        .when(qualityCheckAutoRegistrar)
-        .register("hash-1", "check");
+    when(qualityCheckRepository.saveAndFlush(any(QualityCheck.class)))
+        .thenThrow(new DataIntegrityViolationException("concurrent insert"));
     QualityCheck existing = new QualityCheck("check", "");
     QualityCheckVersion existingVersion = new QualityCheckVersion(existing, 1, "", "hash-1");
     existing.addVersion(existingVersion);
@@ -131,6 +137,7 @@ class ReportServiceImplTest {
     assertEquals(1, agent.getReports().size());
     assertSame(
         existingVersion, agent.getReports().get(0).getQualityCheckResults().get(0).getVersion());
+    verify(transactionManager).rollback(any());
   }
 
   @Test
@@ -151,7 +158,8 @@ class ReportServiceImplTest {
 
     assertSame(mapped, reportService.create(AGENT_ID, request));
 
-    verify(qualityCheckAutoRegistrar, never()).register(any(), any());
+    verify(qualityCheckRepository, never()).saveAndFlush(any(QualityCheck.class));
+    verify(transactionManager, never()).getTransaction(any());
   }
 
   @Test

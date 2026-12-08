@@ -32,7 +32,10 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Service implementation for managing reports. */
 @Service
@@ -48,7 +51,7 @@ class ReportServiceImpl implements ReportService {
   private final ApplicationEventPublisher eventPublisher;
   private final ModelMapper modelMapper;
   private final SettingService settingService;
-  private final QualityCheckAutoRegistrar qualityCheckAutoRegistrar;
+  private final TransactionTemplate newTransaction;
 
   public ReportServiceImpl(
       AgentRepository agentRepository,
@@ -58,7 +61,7 @@ class ReportServiceImpl implements ReportService {
       ApplicationEventPublisher eventPublisher,
       ModelMapper modelMapper,
       SettingService settingService,
-      QualityCheckAutoRegistrar qualityCheckAutoRegistrar) {
+      PlatformTransactionManager transactionManager) {
     this.agentRepository = agentRepository;
     this.reportRepository = reportRepository;
     this.qualityCheckRepository = qualityCheckRepository;
@@ -66,7 +69,8 @@ class ReportServiceImpl implements ReportService {
     this.eventPublisher = eventPublisher;
     this.modelMapper = modelMapper;
     this.settingService = settingService;
-    this.qualityCheckAutoRegistrar = qualityCheckAutoRegistrar;
+    this.newTransaction = new TransactionTemplate(transactionManager);
+    this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
   }
 
   @Override
@@ -167,7 +171,12 @@ class ReportServiceImpl implements ReportService {
 
   private QualityCheck registerCheck(String hash, String name) {
     try {
-      qualityCheckAutoRegistrar.register(hash, name);
+      newTransaction.executeWithoutResult(
+          status -> {
+            QualityCheck check = new QualityCheck(name, "");
+            check.addVersion(new QualityCheckVersion(check, 1, "", hash));
+            qualityCheckRepository.saveAndFlush(check);
+          });
     } catch (DataIntegrityViolationException e) {
       logger.debug("Quality check with hash {} was registered concurrently", hash);
     }
