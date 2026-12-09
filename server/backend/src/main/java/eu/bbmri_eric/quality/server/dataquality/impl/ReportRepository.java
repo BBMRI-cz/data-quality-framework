@@ -1,6 +1,7 @@
 package eu.bbmri_eric.quality.server.dataquality.impl;
 
 import eu.bbmri_eric.quality.server.dataquality.domain.Report;
+import java.time.Instant;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -12,6 +13,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 interface ReportRepository extends JpaRepository<Report, String> {
   Page<Report> findByAgentId(String agentId, Pageable pageable);
+
+  Page<Report> findByAgentIdAndTimestampBefore(String agentId, Instant before, Pageable pageable);
 
   /**
    * Finds a report including all data needed to render it (results, checks, keywords, versions).

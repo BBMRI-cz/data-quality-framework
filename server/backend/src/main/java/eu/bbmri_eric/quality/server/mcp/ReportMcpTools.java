@@ -6,6 +6,7 @@ import eu.bbmri_eric.quality.server.common.dto.PageResponse;
 import eu.bbmri_eric.quality.server.dataquality.AgentService;
 import eu.bbmri_eric.quality.server.dataquality.ReportService;
 import eu.bbmri_eric.quality.server.dataquality.dto.ReportDTO;
+import eu.bbmri_eric.quality.server.dataquality.dto.ReportFilterDTO;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -53,7 +54,12 @@ class ReportMcpTools {
     if (agentId == null || agentId.isBlank()) {
       return reportService.findAll(effectiveFilter);
     }
-    return reportService.findByAgentId(agentId, effectiveFilter);
+    return reportService.findByAgentId(agentId, toReportFilter(effectiveFilter));
+  }
+
+  private static ReportFilterDTO toReportFilter(FilterDTO filter) {
+    return new ReportFilterDTO(
+        filter.getPage(), filter.getSize(), filter.getSort(), filter.getOrder());
   }
 
   /** Returns one report by id. */

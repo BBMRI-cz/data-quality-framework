@@ -1,5 +1,6 @@
 package eu.bbmri_eric.quality.server.dataquality.impl;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -1039,6 +1040,43 @@ class ReportControllerTest {
         .andExpect(jsonPath("$._embedded.reports.length()").value(2))
         .andExpect(jsonPath("$._embedded.reports[0].id").value(newerReport.getId()))
         .andExpect(jsonPath("$._embedded.reports[1].id").value(olderReport.getId()));
+  }
+
+  @Test
+  @WithUserDetails("admin")
+  void findByAgentId_withBefore_excludesThatReportAndKeepsFilterInLinks() throws Exception {
+    Report oldestReport = new Report();
+    testAgent.addReport(oldestReport);
+    agentRepository.saveAndFlush(testAgent);
+
+    Report middleReport = new Report();
+    testAgent.addReport(middleReport);
+    agentRepository.saveAndFlush(testAgent);
+
+    Report newestReport = new Report();
+    testAgent.addReport(newestReport);
+    agentRepository.saveAndFlush(testAgent);
+
+    // 'before' is exclusive, so the newest report is filtered out of every page
+    String before = newestReport.getTimestamp().toString();
+
+    mockMvc
+        .perform(
+            get(API_V1_AGENTS_REPORTS, testAgentId).param("before", before).param("size", "10"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$._embedded.reports.length()").value(2))
+        .andExpect(jsonPath("$._embedded.reports[0].id").value(middleReport.getId()))
+        .andExpect(jsonPath("$._embedded.reports[1].id").value(oldestReport.getId()))
+        .andExpect(jsonPath("$.page.totalElements").value(2))
+        .andExpect(jsonPath("$._links.current.href", containsString("before=")));
+
+    mockMvc
+        .perform(get(API_V1_AGENTS_REPORTS, testAgentId).param("before", before).param("size", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$._embedded.reports.length()").value(1))
+        .andExpect(jsonPath("$.page.totalElements").value(2))
+        .andExpect(jsonPath("$.page.totalPages").value(2))
+        .andExpect(jsonPath("$._links.next.href", containsString("before=")));
   }
 
   @Test

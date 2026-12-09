@@ -7,21 +7,60 @@
       </h5>
     </div>
     <div class="card-body p-4">
-      <select
-        v-model="selected"
-        class="form-select"
-        aria-label="Compare with an earlier report"
-        :disabled="reports.length === 0"
-      >
-        <option v-if="reports.length === 0" value="">No earlier reports from this agent</option>
-        <template v-else>
-          <option value="">No comparison</option>
-          <option v-for="report in reports" :key="report.id" :value="String(report.id)">
-            Report {{ report.id }} · {{ formatDateShort(report.timestamp) }}
-            {{ formatTime(report.timestamp) }}
-          </option>
-        </template>
-      </select>
+      <div ref="rootRef" class="position-relative">
+        <button
+          type="button"
+          class="form-select text-start"
+          :disabled="reports.length === 0"
+          aria-label="Compare with an earlier report"
+          aria-haspopup="listbox"
+          :aria-expanded="open ? 'true' : 'false'"
+          @click="toggleDropdown"
+        >
+          {{ toggleLabel }}
+        </button>
+        <ul
+          v-if="open"
+          ref="panelRef"
+          class="list-group shadow comparison-panel"
+          role="listbox"
+          aria-label="Earlier reports from this agent"
+          @scroll="onPanelScroll"
+        >
+          <li role="none">
+            <button
+              type="button"
+              class="list-group-item list-group-item-action"
+              :class="{ active: !modelValue }"
+              role="option"
+              :aria-selected="modelValue ? 'false' : 'true'"
+              @click="select('')"
+            >
+              No comparison
+            </button>
+          </li>
+          <li v-for="report in reports" :key="report.id" role="none">
+            <button
+              type="button"
+              class="list-group-item list-group-item-action"
+              :class="{ active: isSelected(report) }"
+              role="option"
+              :aria-selected="isSelected(report) ? 'true' : 'false'"
+              @click="select(String(report.id))"
+            >
+              {{ reportLabel(report) }}
+            </button>
+          </li>
+          <li v-if="loadingMore" class="list-group-item text-muted small">
+            <span
+              class="spinner-border spinner-border-sm me-2"
+              role="status"
+              aria-hidden="true"
+            ></span>
+            Loading more…
+          </li>
+        </ul>
+      </div>
 
       <div v-if="loading" class="text-muted small mt-3 d-flex align-items-center gap-2">
         <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
@@ -52,8 +91,10 @@
 </template>
 
 <script setup>
-  import { computed } from 'vue';
+  import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
   import { formatDateShort, formatTime } from '@/utils/dateUtils.js';
+
+  const SCROLL_THRESHOLD_PX = 24;
 
   const props = defineProps({
     reports: {
@@ -80,13 +121,25 @@
       type: Boolean,
       default: false,
     },
+    hasMore: {
+      type: Boolean,
+      default: false,
+    },
+    loadingMore: {
+      type: Boolean,
+      default: false,
+    },
     checkName: {
       type: Function,
       required: true,
     },
   });
 
-  const emit = defineEmits(['update:modelValue']);
+  const emit = defineEmits(['update:modelValue', 'load-more']);
+
+  const rootRef = ref(null);
+  const panelRef = ref(null);
+  const open = ref(false);
 
   const selected = computed({
     get: () => props.modelValue,
@@ -95,7 +148,93 @@
 
   const missingNames = computed(() => props.comparison.missing.map(props.checkName).join(', '));
 
+  const toggleLabel = computed(() => {
+    if (props.reports.length === 0) return 'No earlier reports from this agent';
+    const report = props.reports.find((item) => String(item.id) === selected.value);
+    if (report) return reportLabel(report);
+    if (props.baseline && String(props.baseline.id) === selected.value) {
+      return reportLabel(props.baseline);
+    }
+    return 'No comparison';
+  });
+
+  watch([() => props.reports.length, open], () => nextTick(fillViewport));
+
+  onMounted(() => {
+    document.addEventListener('click', onDocumentClick);
+    document.addEventListener('keydown', onDocumentKeydown);
+  });
+
+  onBeforeUnmount(() => {
+    document.removeEventListener('click', onDocumentClick);
+    document.removeEventListener('keydown', onDocumentKeydown);
+  });
+
+  function reportLabel(report) {
+    return `Report ${report.id} · ${formatDateShort(report.timestamp)} ${formatTime(
+      report.timestamp
+    )}`;
+  }
+
+  function isSelected(report) {
+    return String(report.id) === selected.value;
+  }
+
+  function toggleDropdown() {
+    if (props.reports.length === 0) return;
+    open.value = !open.value;
+  }
+
+  function select(value) {
+    selected.value = value;
+    open.value = false;
+  }
+
+  function onPanelScroll(event) {
+    const panel = event.target;
+    if (panel.scrollTop + panel.clientHeight >= panel.scrollHeight - SCROLL_THRESHOLD_PX) {
+      requestMore();
+    }
+  }
+
+  function fillViewport() {
+    const panel = panelRef.value;
+    if (open.value && panel && panel.scrollHeight <= panel.clientHeight) {
+      requestMore();
+    }
+  }
+
+  function requestMore() {
+    if (props.hasMore && !props.loadingMore) {
+      emit('load-more');
+    }
+  }
+
+  function onDocumentClick(event) {
+    if (open.value && rootRef.value && !rootRef.value.contains(event.target)) {
+      open.value = false;
+    }
+  }
+
+  function onDocumentKeydown(event) {
+    if (event.key === 'Escape') {
+      open.value = false;
+    }
+  }
+
   function formatPatients(value) {
     return value == null ? 'N/A' : value;
   }
 </script>
+
+<style scoped>
+  .comparison-panel {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 1000; /* Bootstrap dropdown z-index */
+    max-height: 18rem;
+    overflow-y: auto;
+  }
+</style>
