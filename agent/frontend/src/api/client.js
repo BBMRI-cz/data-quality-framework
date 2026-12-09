@@ -42,7 +42,7 @@ api.interceptors.response.use(
       const message =
         error.response?.data?.detail || error.response?.data?.message || 'Bad request';
       notificationService.error('Error', message, { autoClose: false });
-    } else if (error.response?.status === 404) {
+    } else if (error.response?.status === 404 && !error.config?.__skipNotFoundPage) {
       if (appPath !== '/login') {
         const errorStore = useErrorStore();
         errorStore.showError(error.response.status);
