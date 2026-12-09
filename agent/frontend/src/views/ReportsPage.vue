@@ -85,9 +85,9 @@
     });
   };
 
-  const generateReport = async () => {
+  const generateReport = async (sendToServers) => {
     showGenerateDialog.value = false;
-    await reportStore.generateReport();
+    await reportStore.generateReport(sendToServers);
   };
 
   const getPageFromUrl = () => {

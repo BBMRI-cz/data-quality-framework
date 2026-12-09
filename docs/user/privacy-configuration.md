@@ -64,14 +64,24 @@ New checks get their first draw immediately. Every fresh draw is recorded in the
 central server cannot trigger a refresh. See
 [Limits you should know about](./privacy.md#limits-you-should-know-about).
 
+## Local-only reports {#local-only-reports}
+
+If you want to look at a report before anything leaves the site, turn off **Send this report to central servers**
+in the **Generate Report** dialog, or turn off automatic reporting on the **Settings** page (see
+[Connecting to a Central Server](./configuration.md#connecting-to-a-central-server)). Local-only reports are still
+noised, but they spend no privacy budget: fresh draws are not recorded in the noise ledger and pending refreshes
+wait for the next shared report. The budget figures therefore count shared reports only. The reports list marks
+each report as **Shared**, **Local only** or **Not delivered**.
+
 ## Refresh published values after fixing data
 
 After you fix the data behind your checks (for example a mapping or deduplication problem), the published values
 still show the old noisy draws. When you click **Generate Report**, a dialog shows the privacy budget consumed in
 the last 365 days, the additional budget this report will spend and the list of values. All values are ticked,
 i.e. refreshed; untick values you did not change to resend their last published value and save budget. New checks
-and values past the scheduled refresh period are always refreshed. The dialog also shows which central servers
-receive the report; with no connected server the report stays on this agent, but fresh values still spend privacy
-budget.
+and values past the scheduled refresh period are always refreshed. The dialog also has a **Send this report to
+central servers** switch (on by default, off and disabled when no server is active). With it on, the dialog shows
+which central servers receive the report; with it off the value list is hidden and the report costs ε 0 — pending
+refreshes apply to the next shared report (see [Local-only reports](#local-only-reports)).
 
 Refreshing spends ε, so refresh after data fixes or on the scheduled baseline — not casually.

@@ -43,10 +43,12 @@ export async function get(id) {
 
 /**
  * Generates a new report
+ * @param {boolean} [sendToServers] - Send the report to the central servers; omitted = the automaticReporting setting
  * @returns {Promise<object>}
  */
-export async function generate() {
-  const { data } = await api.post(BASE_URL, {});
+export async function generate(sendToServers) {
+  const body = sendToServers === undefined ? {} : { sendToServers };
+  const { data } = await api.post(BASE_URL, body);
   return data;
 }
 

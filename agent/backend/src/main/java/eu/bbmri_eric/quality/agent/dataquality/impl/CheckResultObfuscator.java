@@ -98,7 +98,11 @@ class CheckResultObfuscator {
     CountReleaser releaser = new CountReleaser(sampler, parameters.minThreshold());
     NoiseRefreshPolicy refreshPolicy =
         new NoiseRefreshPolicy(LocalDateTime.now(clock), parameters.refreshPeriodDays());
-    return new LedgerReleaser(releaser, noiseLedger, report.getId(), refreshPolicy);
+    return new LedgerReleaser(
+        releaser,
+        LocalOnlyNoiseLedger.forReport(noiseLedger, report),
+        report.getId(),
+        refreshPolicy);
   }
 
   private static List<Result> resultsWithRawValue(Report report) {

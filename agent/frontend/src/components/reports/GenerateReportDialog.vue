@@ -25,14 +25,31 @@
     </div>
 
     <div v-else-if="plan">
+      <div class="form-check form-switch send-switch">
+        <input
+          id="send-to-servers"
+          v-model="sendToggle"
+          class="form-check-input"
+          type="checkbox"
+          :disabled="sendForcedOff"
+        />
+        <label class="form-check-label" for="send-to-servers">
+          Send this report to central servers
+        </label>
+      </div>
+
       <div v-if="servers" class="alert alert-info small py-2" role="alert">
-        <template v-if="activeServerNames.length > 0">
+        <template v-if="sendOn">
           This report will be sent to {{ activeServerNames.join(', ') }}. Only the noisy values
           below leave this agent.
         </template>
+        <template v-else-if="hasActiveServer">
+          This report stays on this agent and is not sent to any central server. It spends no
+          privacy budget; pending refreshes apply to the next shared report.
+        </template>
         <template v-else>
-          No central server is connected, so this report stays on this agent and nothing is
-          published. Fresh values are still drawn and count toward the privacy budget.
+          No central server is connected, so this report stays on this agent. It spends no privacy
+          budget; pending refreshes apply to the next shared report.
         </template>
       </div>
 
@@ -60,47 +77,51 @@
         <i class="bi bi-box-arrow-up-right"></i>
       </a>
 
-      <div class="values-header">
-        <h6 class="mb-0">Values to refresh</h6>
-        <div class="form-check mb-0">
-          <input
-            id="select-all-values"
-            v-model="allTicked"
-            class="form-check-input"
-            type="checkbox"
-            :disabled="selectableValues.length === 0"
-          />
-          <label class="form-check-label" for="select-all-values">Select all</label>
+      <template v-if="sendOn">
+        <div class="values-header">
+          <h6 class="mb-0">Values to refresh</h6>
+          <div class="form-check mb-0">
+            <input
+              id="select-all-values"
+              v-model="allTicked"
+              class="form-check-input"
+              type="checkbox"
+              :disabled="selectableValues.length === 0"
+            />
+            <label class="form-check-label" for="select-all-values">Select all</label>
+          </div>
         </div>
-      </div>
 
-      <div class="values-list">
-        <div v-for="value in values" :key="rowKey(value)" class="value-row">
-          <input
-            :id="`refresh-value-${value.checkId ?? 'totals'}`"
-            v-model="value.ticked"
-            class="form-check-input mt-0"
-            type="checkbox"
-            :disabled="value.drawDue"
-          />
-          <label :for="`refresh-value-${value.checkId ?? 'totals'}`" class="value-label">
-            <span>{{ value.name }}</span>
-            <span
-              v-if="value.drawDue"
-              class="badge text-bg-light text-muted ms-2"
-              title="New check, scheduled refresh or refresh already requested"
-            >
-              always refreshed
-            </span>
-            <span class="value-epsilon ms-auto">&epsilon; {{ formatEpsilon(value.epsilon) }}</span>
-          </label>
+        <div class="values-list">
+          <div v-for="value in values" :key="rowKey(value)" class="value-row">
+            <input
+              :id="`refresh-value-${value.checkId ?? 'totals'}`"
+              v-model="value.ticked"
+              class="form-check-input mt-0"
+              type="checkbox"
+              :disabled="value.drawDue"
+            />
+            <label :for="`refresh-value-${value.checkId ?? 'totals'}`" class="value-label">
+              <span>{{ value.name }}</span>
+              <span
+                v-if="value.drawDue"
+                class="badge text-bg-light text-muted ms-2"
+                title="New check, scheduled refresh or refresh already requested"
+              >
+                always refreshed
+              </span>
+              <span class="value-epsilon ms-auto"
+                >&epsilon; {{ formatEpsilon(value.epsilon) }}</span
+              >
+            </label>
+          </div>
         </div>
-      </div>
 
-      <p class="values-note">
-        Unticked values resend their last published value. Fresh values are drawn when the report is
-        generated and spend privacy budget.
-      </p>
+        <p class="values-note">
+          Unticked values resend their last published value. Fresh values are drawn when the report
+          is generated and spend privacy budget.
+        </p>
+      </template>
     </div>
   </BaseModal>
 </template>
@@ -111,6 +132,7 @@
   import { noiseRefreshService } from '@/services/noiseRefreshService.js';
   import { notificationService } from '@/services/notificationService.js';
   import { serverService } from '@/services/serverService.js';
+  import { settingsService } from '@/services/settingsService.js';
 
   /** User documentation page explaining the privacy budget and how to choose epsilon. */
   const PRIVACY_BUDGET_HELP_URL =
@@ -130,6 +152,8 @@
   const submitting = ref(false);
   const error = ref(null);
   const servers = ref(null);
+  const automaticReporting = ref(true);
+  const sendRequested = ref(true);
 
   const values = computed(() => plan.value?.values ?? []);
 
@@ -139,11 +163,26 @@
       .map((server) => server.name)
   );
 
+  const hasActiveServer = computed(() => activeServerNames.value.length > 0);
+
+  const sendForcedOff = computed(() => servers.value !== null && !hasActiveServer.value);
+
+  const sendOn = computed(() => !sendForcedOff.value && sendRequested.value);
+
+  const sendToggle = computed({
+    get: () => sendOn.value,
+    set: (checked) => {
+      sendRequested.value = checked;
+    },
+  });
+
   const additionalBudget = computed(() =>
-    values.value.reduce(
-      (sum, value) => (value.ticked || value.drawDue ? sum + value.epsilon : sum),
-      0
-    )
+    sendOn.value
+      ? values.value.reduce(
+          (sum, value) => (value.ticked || value.drawDue ? sum + value.epsilon : sum),
+          0
+        )
+      : 0
   );
 
   const selectableValues = computed(() => values.value.filter((value) => !value.drawDue));
@@ -165,13 +204,27 @@
     }
   };
 
+  const loadAutomaticReporting = async () => {
+    try {
+      const settings = await settingsService.get();
+      automaticReporting.value = settings?.automaticReporting !== false;
+    } catch (err) {
+      console.error('Failed to load the settings:', err);
+    }
+  };
+
   const loadPlan = async () => {
     loading.value = true;
     error.value = null;
     plan.value = null;
     servers.value = null;
     try {
-      const [data] = await Promise.all([noiseRefreshService.getPlan(), loadServers()]);
+      const [data] = await Promise.all([
+        noiseRefreshService.getPlan(),
+        loadServers(),
+        loadAutomaticReporting(),
+      ]);
+      sendRequested.value = automaticReporting.value;
       plan.value = {
         ...data,
         values: (data.values ?? []).map((value) => ({ ...value, ticked: true })),
@@ -202,10 +255,14 @@
   const totalsTicked = () => values.value.some((value) => value.checkId === null && value.ticked);
 
   const handleConfirm = async () => {
+    if (!sendOn.value) {
+      emit('confirm', false);
+      return;
+    }
     const manual = manualCheckRows();
     const includeTotals = totalsTicked();
     if (manual.length === 0 && !includeTotals) {
-      emit('confirm');
+      emit('confirm', true);
       return;
     }
     submitting.value = true;
@@ -214,7 +271,7 @@
         checkIds: manual.flatMap((value) => value.checkIds ?? [value.checkId]),
         includeTotals,
       });
-      emit('confirm');
+      emit('confirm', true);
     } catch (err) {
       console.error('Failed to request the noise refresh:', err);
       notificationService.error(
@@ -228,6 +285,10 @@
 </script>
 
 <style scoped>
+  .send-switch {
+    margin-bottom: var(--spacing-sm);
+  }
+
   .dialog-status {
     display: flex;
     align-items: center;

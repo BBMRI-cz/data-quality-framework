@@ -50,6 +50,11 @@ public class Report {
 
   private Integer obfuscatedNumberOfSecondaryEntities;
 
+  private Boolean sendToServers;
+
+  @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
+  private LocalDateTime sharedAt;
+
   @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
   @JoinColumn(name = "report_id")
   private List<Result> results = new ArrayList<>();
@@ -58,6 +63,11 @@ public class Report {
 
   public void addResult(Result result) {
     results.add(result);
+  }
+
+  /** Whether this report was generated to stay on the agent. */
+  public boolean isLocalOnly() {
+    return Boolean.FALSE.equals(sendToServers);
   }
 
   /** Marks the report as successfully generated. Illegal to revive a failed report. */

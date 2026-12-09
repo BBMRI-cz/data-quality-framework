@@ -43,17 +43,22 @@ class ReportSender {
   }
 
   /**
-   * Sends a newly generated report to all active central servers. Runs only after the report
-   * pipeline transaction committed, so a report whose transaction rolled back is never sent and the
-   * server can never hold values the agent did not record. {@code @Async} runs the sends on a
-   * separate thread without a bound transaction: a failure here cannot affect the (already
-   * committed) report status, and no database connection is held during the HTTP calls.
+   * Sends a newly generated report to all active central servers, unless it is marked local only.
+   * Runs only after the report pipeline transaction committed, so a report whose transaction rolled
+   * back is never sent and the server can never hold values the agent did not record.
+   * {@code @Async} runs the sends on a separate thread without a bound transaction: a failure here
+   * cannot affect the (already committed) report status, and no database connection is held during
+   * the HTTP calls.
    *
    * @param event the report generated event
    */
   @Async
   @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
   protected void onFinished(ReportGeneratedEvent event) {
+    if (isLocalOnly(event.getReportId())) {
+      log.debug("Report {} is local only; not sending to central servers", event.getReportId());
+      return;
+    }
     ObfuscatedReportDTO reportDTO = reportService.getObfuscatedById(event.getReportId());
     String agentId = settingsService.getSettings().getAgentId();
     serverRepository
@@ -65,6 +70,7 @@ class ReportSender {
                     clientFactory.createClient(
                         agentId, server.getUrl(), server.getClientId(), server.getClientSecret());
                 client.sendReport(reportDTO);
+                reportService.markShared(event.getReportId());
                 String reportJson = objectMapper.writeValueAsString(reportDTO);
                 var interaction = new ServerInteraction(InteractionType.COMMUNICATION, reportJson);
                 interaction.setServerId(server.getId());
@@ -73,5 +79,9 @@ class ReportSender {
                 log.error("Failed to send report to server {}", server.getUrl(), e);
               }
             });
+  }
+
+  private boolean isLocalOnly(Long reportId) {
+    return Boolean.FALSE.equals(reportService.findById(reportId).getSendToServers());
   }
 }

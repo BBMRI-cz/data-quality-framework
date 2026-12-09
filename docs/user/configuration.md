@@ -96,6 +96,11 @@ The server's administrator then approves the agent. You can follow progress on t
 agent. If registration fails for a temporary reason, the agent retries by itself. When something goes
 wrong, see [Connecting an Agent to a Central Server](./troubleshooting/registration.md).
 
+By default the agent sends every finished report to its approved servers and generates one report
+nightly. With automatic reporting off (the **Settings** page or `APP_SETTING_AUTOMATIC_REPORTING=false`),
+it sends nothing on its own: reports are created only when you click **Generate Report**, and one is
+sent only if you keep **Send this report to central servers** switched on in the dialog.
+
 If the central server is slow to answer, for example behind a slow proxy, you can raise the time limits:
 
 | Variable                               | Description                                          | Default |
@@ -114,6 +119,7 @@ Additionally, as described above, you can override any internal application sett
 | `delta`          | Delta parameter (δ) - probability of privacy failure. Must be positive and at most `1e-5`.          | `1e-8`                      |
 | `minThreshold`   | Minimum threshold for low count suppression. Must be at least `10`.                                 | `50`                        |
 | `noiseRefreshPeriodDays` | Days after which a published value gets a scheduled fresh noise draw. Must be between `1` and `3650`. | `90`                  |
+| `automaticReporting` | Send reports to the registered central servers automatically, including the nightly report. When off, reports are created only from the UI and sent only when you choose to send them. | `true` |
 | `noiseMechanism` | Noise mechanism used for differential privacy. One of `LAPLACE` or `GAUSSIAN`.                    | `LAPLACE`                   |
 | `databaseType`   | Type of source database the agent connects to. One of `FHIR`, `SQL` or `OMICSBOX`.                 | `FHIR`                      |
 | `sqlUrl`         | SQL database JDBC URL (used when `databaseType` is `SQL`).                                        | (Empty)                     |
@@ -128,6 +134,7 @@ Changing `databaseType` activates all quality checks that can run on the new dat
 *   Override `noiseMechanism`: `APP_SETTING_NOISE_MECHANISM=GAUSSIAN`
 *   Override `minThreshold`: `APP_SETTING_MIN_THRESHOLD=100`
 *   Override `noiseRefreshPeriodDays`: `APP_SETTING_NOISE_REFRESH_PERIOD_DAYS=30`
+*   Override `automaticReporting`: `APP_SETTING_AUTOMATIC_REPORTING=false`
 *   Override `databaseType`: `APP_SETTING_DATABASE_TYPE=SQL`
 :::
 

@@ -17,4 +17,11 @@ public interface ReportService
    * @return the report as a DTO with obfuscated values safe for sharing
    */
   ObfuscatedReportDTO getObfuscatedById(Long id);
+
+  /**
+   * Records the first successful delivery of a report to a central server; later calls do nothing.
+   *
+   * @param id the report ID
+   */
+  void markShared(Long id);
 }
