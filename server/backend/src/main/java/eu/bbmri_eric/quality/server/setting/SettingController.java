@@ -22,13 +22,6 @@ public class SettingController {
     this.settingService = settingService;
   }
 
-  @Operation(summary = "Get all settings", description = "Retrieves application settings.")
-  @GetMapping
-  public ResponseEntity<SettingDTO> getSettings() {
-    SettingDTO settings = settingService.getSettings();
-    return ResponseEntity.ok(settings);
-  }
-
   @Operation(
       summary = "Get OIDC settings",
       description = "Retrieves OIDC configuration for frontend initialization.")
@@ -44,13 +37,6 @@ public class SettingController {
   public ResponseEntity<OidcSettingsDTO> updateOidcSettings(
       @Valid @RequestBody OidcSettingsDTO oidcSettingsDTO) {
     OidcSettingsDTO updatedSettings = settingService.updateOidcSettings(oidcSettingsDTO);
-    return ResponseEntity.ok(updatedSettings);
-  }
-
-  @Operation(summary = "Update settings", description = "Updates application settings.")
-  @PatchMapping
-  public ResponseEntity<SettingDTO> updateSettings(@Valid @RequestBody SettingDTO settingDTO) {
-    SettingDTO updatedSettings = settingService.updateSettings(settingDTO);
     return ResponseEntity.ok(updatedSettings);
   }
 }

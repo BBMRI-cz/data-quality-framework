@@ -123,11 +123,7 @@ class SecurityConfig {
                     // are exposed before keeping this as permitAll().
                     .requestMatchers(HttpMethod.GET, "/api/v1/settings/oidc")
                     .permitAll()
-                    .requestMatchers(HttpMethod.GET, "/api/v1/settings")
-                    .hasRole("ADMIN")
                     .requestMatchers(HttpMethod.PATCH, "/api/v1/settings/oidc")
-                    .hasRole("ADMIN")
-                    .requestMatchers(HttpMethod.PATCH, "/api/v1/settings")
                     .hasRole("ADMIN")
                     .requestMatchers(HttpMethod.GET, "/api/userinfo")
                     .authenticated()
