@@ -282,9 +282,31 @@
     },
   });
 
+  const fetchAllAgentReports = async (agentId) => {
+    const size = 100;
+    const allReports = [];
+    for (let page = 0; ; page += 1) {
+      const response = await apiService.getAgentReports(agentId, { page, size });
+      const reportsList =
+        response?._embedded?.reports ||
+        response?.reports ||
+        (Array.isArray(response) ? response : []);
+      if (reportsList.length === 0) break;
+      allReports.push(...reportsList);
+      const totalPages = response?.page?.totalPages;
+      if (!totalPages || page + 1 >= totalPages) break;
+    }
+    return allReports;
+  };
+
   const loadBaseline = async (id) => {
     if (!id) {
       baseline.value = null;
+      return;
+    }
+    if (!olderReports.value.some((r) => r.id === id)) {
+      baseline.value = null;
+      compareToId.value = '';
       return;
     }
     comparisonLoading.value = true;
@@ -556,14 +578,7 @@
       // Load earlier reports of the same agent for the comparison picker
       if (report.value?.agentId) {
         try {
-          const reportsResponse = await apiService.getAgentReports(report.value.agentId, {
-            page: 0,
-            size: 100,
-          });
-          const reportsList =
-            reportsResponse?._embedded?.reports ||
-            reportsResponse?.reports ||
-            (Array.isArray(reportsResponse) ? reportsResponse : []);
+          const reportsList = await fetchAllAgentReports(report.value.agentId);
           const currentTimestamp = new Date(report.value.timestamp).getTime();
           olderReports.value = reportsList
             .filter(
