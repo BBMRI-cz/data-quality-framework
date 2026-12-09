@@ -21,6 +21,7 @@ import eu.bbmri_eric.quality.server.user.dto.UserDTO;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
@@ -124,11 +125,25 @@ class ReportServiceImpl implements ReportService {
     report.setAgentVersion(createRequest.getAgentVersion());
     report.setPrivacy(toReportPrivacy(createRequest.getPrivacy()));
 
+    lockUnknownHashes(createRequest.getResults());
+
     for (QualityCheckResultDTO resultDTO : createRequest.getResults()) {
       QualityCheckVersion version = resolveVersion(resultDTO.getHash(), resultDTO.getName());
       report.addQualityCheckResult(version, resultDTO.getResult());
     }
     return report;
+  }
+
+  // Concurrent reports may carry the same new check; locking its hash (in sorted order, to avoid
+  // deadlocks) makes them register it one after another inside their own transactions.
+  private void lockUnknownHashes(List<QualityCheckResultDTO> results) {
+    results.stream()
+        .map(QualityCheckResultDTO::getHash)
+        .filter(Objects::nonNull)
+        .distinct()
+        .sorted()
+        .filter(hash -> qualityCheckRepository.findByVersions_Hash(hash).isEmpty())
+        .forEach(qualityCheckRepository::lockRegistration);
   }
 
   private static ReportPrivacy toReportPrivacy(PrivacyMetadataDTO privacy) {
