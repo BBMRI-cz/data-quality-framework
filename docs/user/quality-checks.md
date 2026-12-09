@@ -78,3 +78,15 @@ Note that renaming a built-in `JAVA` check on one agent makes its exported name 
 another agent that still has the original name; the import then rejects that entry with a clear
 error and saves nothing. Checks whose name occurs more than once — in the file or among the
 existing checks — are rejected as well, since the name is used for matching.
+
+## Viewing Affected Patients
+
+On a report's detail page, click the person icon next to a check result to list the IDs of the affected patients,
+then click an ID to open the patient's record. The **Overview** tab shows the data in readable form:
+
+- **OMOP databases:** the patient's `person` record as a table of fields.
+- **FHIR servers:** a patient summary, followed by the patient's resources (conditions, observations, specimens, …)
+  grouped by type. Click a group to open it and a row to see the full resource.
+
+The **Raw JSON** tab shows the unchanged data, and **Copy JSON** copies it to the clipboard. Opening a patient
+record only reads from the data source; it does not run checks or use privacy budget.
