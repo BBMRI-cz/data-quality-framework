@@ -47,7 +47,8 @@ class ConcurrencyTest {
 
   private static final Logger log = LoggerFactory.getLogger(ConcurrencyTest.class);
   private static final int THREAD_COUNT = 10;
-  private static final int REPORT_THREAD_COUNT = 4;
+  // more than the Hikari pool size (10) so the test also proves there is no pool exhaustion
+  private static final int REPORT_THREAD_COUNT = 12;
   private static final int TIMEOUT_SECONDS = 30;
 
   @Autowired private MockMvc mockMvc;
@@ -249,12 +250,9 @@ class ConcurrencyTest {
 
   @Test
   @WithUserDetails("admin")
-  void concurrentFirstReportsWithSameNewCheckHash_shouldStoreAllReports() throws Exception {
-    String checkHash =
-        "%s%s"
-            .formatted(
-                UUID.randomUUID().toString().replace("-", ""),
-                UUID.randomUUID().toString().replace("-", ""));
+  void concurrentFirstReportsWithSameNewCheckHashes_shouldStoreAllReports() throws Exception {
+    String firstHash = randomCheckHash();
+    String secondHash = randomCheckHash();
     List<String> agentIds = new ArrayList<>();
     for (int i = 0; i < REPORT_THREAD_COUNT; i++) {
       agentIds.add(agentRepository.save(new Agent(UUID.randomUUID().toString())).getId());
@@ -269,14 +267,17 @@ class ConcurrencyTest {
             Executors.newFixedThreadPool(REPORT_THREAD_COUNT));
 
     try {
-      for (String agentId : agentIds) {
+      for (int i = 0; i < agentIds.size(); i++) {
+        String agentId = agentIds.get(i);
+        List<QualityCheckResultDTO> results =
+            i % 2 == 0
+                ? List.of(resultFor(firstHash), resultFor(secondHash))
+                : List.of(resultFor(secondHash), resultFor(firstHash));
         executorService.submit(
             () -> {
               try {
                 startLatch.await();
-                ReportCreateRequest request =
-                    new ReportCreateRequest(
-                        List.of(new QualityCheckResultDTO(checkHash, "Concurrent check", 0.5)));
+                ReportCreateRequest request = new ReportCreateRequest(results);
                 mockMvc
                     .perform(
                         post("/api/v1/agents/{agentId}/reports", agentId)
@@ -300,10 +301,22 @@ class ConcurrencyTest {
         assertEquals(
             1, reportRepository.findByAgentId(agentId, Pageable.unpaged()).getTotalElements());
       }
-      assertEquals(initialQualityCheckCount + 1, qualityCheckRepository.count());
-      assertTrue(qualityCheckRepository.findByVersions_Hash(checkHash).isPresent());
+      assertEquals(initialQualityCheckCount + 2, qualityCheckRepository.count());
+      assertTrue(qualityCheckRepository.findByVersions_Hash(firstHash).isPresent());
+      assertTrue(qualityCheckRepository.findByVersions_Hash(secondHash).isPresent());
     } finally {
       executorService.shutdown();
     }
+  }
+
+  private static String randomCheckHash() {
+    return "%s%s"
+        .formatted(
+            UUID.randomUUID().toString().replace("-", ""),
+            UUID.randomUUID().toString().replace("-", ""));
+  }
+
+  private static QualityCheckResultDTO resultFor(String hash) {
+    return new QualityCheckResultDTO(hash, "Concurrent check", 0.5);
   }
 }

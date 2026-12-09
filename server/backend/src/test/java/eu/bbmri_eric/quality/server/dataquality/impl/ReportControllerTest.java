@@ -29,7 +29,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.security.test.context.support.WithUserDetails;
-import org.springframework.test.context.transaction.AfterTransaction;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
@@ -59,12 +58,6 @@ class ReportControllerTest {
     testAgentId = UUID.randomUUID().toString();
     Agent agent = new Agent(testAgentId);
     testAgent = agentRepository.save(agent);
-  }
-
-  /** Removes quality checks registered outside the rolled-back test transaction. */
-  @AfterTransaction
-  void deleteRegisteredQualityChecks() {
-    qualityCheckRepository.deleteAll();
   }
 
   @Test

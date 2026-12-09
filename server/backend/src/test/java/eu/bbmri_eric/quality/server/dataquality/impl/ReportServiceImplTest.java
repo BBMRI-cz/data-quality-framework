@@ -3,9 +3,9 @@ package eu.bbmri_eric.quality.server.dataquality.impl;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -34,16 +34,15 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.modelmapper.ModelMapper;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.transaction.PlatformTransactionManager;
 
 /** Unit tests for ReportServiceImpl. */
 @ExtendWith(MockitoExtension.class)
@@ -56,7 +55,6 @@ class ReportServiceImplTest {
   @Mock private ApplicationEventPublisher eventPublisher;
   @Mock private ModelMapper modelMapper;
   @Mock private SettingService settingService;
-  @Mock private PlatformTransactionManager transactionManager;
 
   private ReportServiceImpl reportService;
 
@@ -72,8 +70,7 @@ class ReportServiceImplTest {
             authenticationContextService,
             eventPublisher,
             modelMapper,
-            settingService,
-            transactionManager);
+            settingService);
   }
 
   @Test
@@ -83,10 +80,9 @@ class ReportServiceImplTest {
         .thenReturn(agentUser(AGENT_ID, Set.of(UserRole.ADMIN)));
     ReportCreateRequest request =
         new ReportCreateRequest(List.of(new QualityCheckResultDTO("hash-1", "check", 42.0)));
-    QualityCheck registered = new QualityCheck("check", "");
-    registered.addVersion(new QualityCheckVersion(registered, 1, "", "hash-1"));
-    when(qualityCheckRepository.findByVersions_Hash("hash-1"))
-        .thenReturn(Optional.empty(), Optional.of(registered));
+    when(qualityCheckRepository.findByVersions_Hash("hash-1")).thenReturn(Optional.empty());
+    when(qualityCheckRepository.save(any(QualityCheck.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0));
     Agent agent = new Agent(AGENT_ID);
     when(agentRepository.findById(AGENT_ID)).thenReturn(Optional.of(agent));
     when(settingService.getSettings()).thenReturn(null);
@@ -102,47 +98,41 @@ class ReportServiceImplTest {
     assertEquals(AGENT_ID, eventCaptor.getValue().getAgentId());
     verify(agentRepository).saveAndFlush(agent);
     assertEquals(1, agent.getReports().size());
-    ArgumentCaptor<QualityCheck> savedCheck = ArgumentCaptor.forClass(QualityCheck.class);
-    verify(qualityCheckRepository).saveAndFlush(savedCheck.capture());
-    assertEquals("check", savedCheck.getValue().getName());
-    assertTrue(
-        savedCheck.getValue().getVersions().stream()
-            .anyMatch(version -> "hash-1".equals(version.getHash())));
-    verify(transactionManager).commit(any());
+    ArgumentCaptor<QualityCheck> checkCaptor = ArgumentCaptor.forClass(QualityCheck.class);
+    verify(qualityCheckRepository).save(checkCaptor.capture());
+    assertEquals("check", checkCaptor.getValue().getName());
+    assertEquals(
+        Set.of("hash-1"),
+        checkCaptor.getValue().getVersions().stream()
+            .map(QualityCheckVersion::getHash)
+            .collect(java.util.stream.Collectors.toSet()));
   }
 
   @Test
-  @DisplayName("create_whenCheckRegisteredConcurrently_usesExistingCheck")
-  void create_whenCheckRegisteredConcurrently_usesExistingCheck() {
+  @DisplayName("create_withUnknownCheckHash_locksHashBeforeRegistering")
+  void create_withUnknownCheckHash_locksHashBeforeRegistering() {
     when(authenticationContextService.getCurrentUser())
         .thenReturn(agentUser(AGENT_ID, Set.of(UserRole.ADMIN)));
     ReportCreateRequest request =
         new ReportCreateRequest(List.of(new QualityCheckResultDTO("hash-1", "check", 42.0)));
-    when(qualityCheckRepository.saveAndFlush(any(QualityCheck.class)))
-        .thenThrow(new DataIntegrityViolationException("concurrent insert"));
-    QualityCheck existing = new QualityCheck("check", "");
-    QualityCheckVersion existingVersion = new QualityCheckVersion(existing, 1, "", "hash-1");
-    existing.addVersion(existingVersion);
-    when(qualityCheckRepository.findByVersions_Hash("hash-1"))
-        .thenReturn(Optional.empty(), Optional.of(existing));
+    when(qualityCheckRepository.findByVersions_Hash("hash-1")).thenReturn(Optional.empty());
+    when(qualityCheckRepository.save(any(QualityCheck.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0));
     Agent agent = new Agent(AGENT_ID);
     when(agentRepository.findById(AGENT_ID)).thenReturn(Optional.of(agent));
     when(settingService.getSettings()).thenReturn(null);
-    ReportDTO mapped = new ReportDTO();
-    when(modelMapper.map(any(Report.class), eq(ReportDTO.class))).thenReturn(mapped);
+    when(modelMapper.map(any(Report.class), eq(ReportDTO.class))).thenReturn(new ReportDTO());
 
-    ReportDTO result = reportService.create(AGENT_ID, request);
+    reportService.create(AGENT_ID, request);
 
-    assertSame(mapped, result);
-    assertEquals(1, agent.getReports().size());
-    assertSame(
-        existingVersion, agent.getReports().get(0).getQualityCheckResults().get(0).getVersion());
-    verify(transactionManager).rollback(any());
+    InOrder inOrder = inOrder(qualityCheckRepository);
+    inOrder.verify(qualityCheckRepository).lockRegistration("hash-1");
+    inOrder.verify(qualityCheckRepository).save(any(QualityCheck.class));
   }
 
   @Test
-  @DisplayName("create_withKnownCheckHash_doesNotRegister")
-  void create_withKnownCheckHash_doesNotRegister() {
+  @DisplayName("create_withKnownCheckHash_doesNotLock")
+  void create_withKnownCheckHash_doesNotLock() {
     when(authenticationContextService.getCurrentUser())
         .thenReturn(agentUser(AGENT_ID, Set.of(UserRole.ADMIN)));
     QualityCheck known = new QualityCheck("known", "");
@@ -153,13 +143,11 @@ class ReportServiceImplTest {
     Agent agent = new Agent(AGENT_ID);
     when(agentRepository.findById(AGENT_ID)).thenReturn(Optional.of(agent));
     when(settingService.getSettings()).thenReturn(null);
-    ReportDTO mapped = new ReportDTO();
-    when(modelMapper.map(any(Report.class), eq(ReportDTO.class))).thenReturn(mapped);
+    when(modelMapper.map(any(Report.class), eq(ReportDTO.class))).thenReturn(new ReportDTO());
 
-    assertSame(mapped, reportService.create(AGENT_ID, request));
+    reportService.create(AGENT_ID, request);
 
-    verify(qualityCheckRepository, never()).saveAndFlush(any(QualityCheck.class));
-    verify(transactionManager, never()).getTransaction(any());
+    verify(qualityCheckRepository, never()).lockRegistration(any());
   }
 
   @Test

@@ -21,21 +21,18 @@ import eu.bbmri_eric.quality.server.user.dto.UserDTO;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /** Service implementation for managing reports. */
 @Service
@@ -51,7 +48,6 @@ class ReportServiceImpl implements ReportService {
   private final ApplicationEventPublisher eventPublisher;
   private final ModelMapper modelMapper;
   private final SettingService settingService;
-  private final TransactionTemplate newTransaction;
 
   public ReportServiceImpl(
       AgentRepository agentRepository,
@@ -60,8 +56,7 @@ class ReportServiceImpl implements ReportService {
       AuthenticationContextService authenticationContextService,
       ApplicationEventPublisher eventPublisher,
       ModelMapper modelMapper,
-      SettingService settingService,
-      PlatformTransactionManager transactionManager) {
+      SettingService settingService) {
     this.agentRepository = agentRepository;
     this.reportRepository = reportRepository;
     this.qualityCheckRepository = qualityCheckRepository;
@@ -69,8 +64,6 @@ class ReportServiceImpl implements ReportService {
     this.eventPublisher = eventPublisher;
     this.modelMapper = modelMapper;
     this.settingService = settingService;
-    this.newTransaction = new TransactionTemplate(transactionManager);
-    this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
   }
 
   @Override
@@ -132,11 +125,25 @@ class ReportServiceImpl implements ReportService {
     report.setAgentVersion(createRequest.getAgentVersion());
     report.setPrivacy(toReportPrivacy(createRequest.getPrivacy()));
 
+    lockUnknownHashes(createRequest.getResults());
+
     for (QualityCheckResultDTO resultDTO : createRequest.getResults()) {
       QualityCheckVersion version = resolveVersion(resultDTO.getHash(), resultDTO.getName());
       report.addQualityCheckResult(version, resultDTO.getResult());
     }
     return report;
+  }
+
+  // Concurrent reports may carry the same new check; locking its hash (in sorted order, to avoid
+  // deadlocks) makes them register it one after another inside their own transactions.
+  private void lockUnknownHashes(List<QualityCheckResultDTO> results) {
+    results.stream()
+        .map(QualityCheckResultDTO::getHash)
+        .filter(Objects::nonNull)
+        .distinct()
+        .sorted()
+        .filter(hash -> qualityCheckRepository.findByVersions_Hash(hash).isEmpty())
+        .forEach(qualityCheckRepository::lockRegistration);
   }
 
   private static ReportPrivacy toReportPrivacy(PrivacyMetadataDTO privacy) {
@@ -159,7 +166,15 @@ class ReportServiceImpl implements ReportService {
 
   private QualityCheckVersion resolveVersion(String hash, String name) {
     QualityCheck qualityCheck =
-        qualityCheckRepository.findByVersions_Hash(hash).orElseGet(() -> registerCheck(hash, name));
+        qualityCheckRepository
+            .findByVersions_Hash(hash)
+            .orElseGet(
+                () -> {
+                  QualityCheck newCheck = new QualityCheck(name, "");
+                  QualityCheckVersion newVersion = new QualityCheckVersion(newCheck, 1, "", hash);
+                  newCheck.addVersion(newVersion);
+                  return qualityCheckRepository.save(newCheck);
+                });
     return qualityCheck.getVersions().stream()
         .filter(version -> version.getHash().equals(hash))
         .findFirst()
@@ -167,25 +182,6 @@ class ReportServiceImpl implements ReportService {
             () ->
                 new IllegalStateException(
                     "No version with hash '%s' found for quality check".formatted(hash)));
-  }
-
-  private QualityCheck registerCheck(String hash, String name) {
-    try {
-      newTransaction.executeWithoutResult(
-          status -> {
-            QualityCheck check = new QualityCheck(name, "");
-            check.addVersion(new QualityCheckVersion(check, 1, "", hash));
-            qualityCheckRepository.saveAndFlush(check);
-          });
-    } catch (DataIntegrityViolationException e) {
-      logger.debug("Quality check with hash {} was registered concurrently", hash);
-    }
-    return qualityCheckRepository
-        .findByVersions_Hash(hash)
-        .orElseThrow(
-            () ->
-                new IllegalStateException(
-                    "No quality check found for hash '%s' after registration".formatted(hash)));
   }
 
   private void verifyAuthorization(String agentId) {
