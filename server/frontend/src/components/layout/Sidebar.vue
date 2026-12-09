@@ -104,16 +104,6 @@
             </router-link>
             <router-link
               v-if="authStore.isAdmin"
-              to="/settings"
-              class="nav-link nav-subitem"
-              :class="{ active: $route.name === 'Settings' }"
-              @click="closeMobileMenu"
-            >
-              <i class="bi bi-sliders"></i>
-              <span>General</span>
-            </router-link>
-            <router-link
-              v-if="authStore.isAdmin"
               to="/oidc-settings"
               class="nav-link nav-subitem"
               :class="{ active: $route.name === 'OidcSettings' }"
