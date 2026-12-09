@@ -101,6 +101,17 @@
           <ValuesFilter v-model="selectedStatus" :categories="statuses" />
         </div>
 
+        <ReportComparisonPicker
+          v-if="report.agentId"
+          v-model="compareToId"
+          :reports="olderReports"
+          :baseline="baseline"
+          :comparison="comparison"
+          :current-total-patients="report.totalPatients ?? null"
+          :loading="comparisonLoading"
+          :check-name="getCheckDisplayName"
+        />
+
         <!-- Results Section -->
         <div class="card border-0 shadow-sm">
           <div class="card-body">
@@ -132,6 +143,30 @@
                           <span class="detail-label">Occurrence Rate:</span>
                           <span class="detail-value">{{ getResultValue(result) }}</span>
                         </div>
+                        <div v-if="prevInfo(result)" class="detail-row">
+                          <span class="detail-label">Previous:</span>
+                          <span class="detail-value d-flex align-items-center gap-2 flex-wrap">
+                            <span>{{ prevInfo(result).previousText }}</span>
+                            <span
+                              v-if="prevInfo(result).badge"
+                              :class="
+                                prevInfo(result).badge.plain
+                                  ? prevInfo(result).badge.class
+                                  : ['badge', prevInfo(result).badge.class]
+                              "
+                            >
+                              <i
+                                v-if="prevInfo(result).badge.icon"
+                                :class="[prevInfo(result).badge.icon, 'me-1']"
+                                aria-hidden="true"
+                              ></i>
+                              {{ prevInfo(result).badge.text }}
+                            </span>
+                            <span v-if="prevInfo(result).wasText" class="text-muted small">
+                              {{ prevInfo(result).wasText }}
+                            </span>
+                          </span>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -146,13 +181,15 @@
 </template>
 
 <script setup>
-  import { ref, onMounted, nextTick, computed } from 'vue';
+  import { ref, onMounted, nextTick, computed, watch } from 'vue';
   import { useRoute, useRouter } from 'vue-router';
   import { useHead } from '@unhead/vue';
   import PageHeader from '@/components/ui/PageHeader.vue';
   import StatsCard from '@/components/ui/StatsCard.vue';
   import ValuesFilter from '@/components/ui/ValuesFilter.vue';
+  import ReportComparisonPicker from '@/components/report/ReportComparisonPicker.vue';
   import { apiService } from '@/services/apiService.js';
+  import { compareReports, Trend } from '@/utils/reportComparison.js';
   import {
     getCheckStatus,
     CheckStatus,
@@ -176,6 +213,9 @@
   const selectedCategory = ref(null);
   const selectedStatus = ref(null);
   const statuses = [CheckStatus.PASSED, CheckStatus.WARNING, CheckStatus.FAILED];
+  const olderReports = ref([]);
+  const baseline = ref(null);
+  const comparisonLoading = ref(false);
 
   const categories = computed(() => {
     const cats = new Set();
@@ -228,6 +268,107 @@
       return order(a) - order(b) || a.hash.localeCompare(b.hash);
     });
   });
+
+  const compareToId = computed({
+    get: () => (route.query.compareTo ? String(route.query.compareTo) : ''),
+    set: (value) => {
+      const query = { ...route.query };
+      if (value) {
+        query.compareTo = value;
+      } else {
+        delete query.compareTo;
+      }
+      router.replace({ query, hash: route.hash });
+    },
+  });
+
+  const loadBaseline = async (id) => {
+    if (!id) {
+      baseline.value = null;
+      return;
+    }
+    comparisonLoading.value = true;
+    try {
+      baseline.value = await apiService.getReport(id);
+    } catch (err) {
+      console.error('Failed to load comparison report:', err);
+      const { notificationService } = await import('@/services/notificationService.js');
+      notificationService.error('Comparison Failed', err?.message || 'Unknown error');
+      compareToId.value = '';
+      baseline.value = null;
+    } finally {
+      comparisonLoading.value = false;
+    }
+  };
+
+  watch(compareToId, (id) => {
+    loadBaseline(id);
+  });
+
+  const comparison = computed(() =>
+    baseline.value
+      ? compareReports(
+          report.value?.results || [],
+          baseline.value.results || [],
+          qualityCheckMap.value
+        )
+      : null
+  );
+
+  const comparisonRows = computed(() => {
+    if (!comparison.value || !report.value?.results) return null;
+    const rows = new Map();
+    report.value.results.forEach((result) => {
+      const entry = comparison.value.byHash.get(result.hash);
+      if (entry) rows.set(result.hash, buildComparisonInfo(result, entry));
+    });
+    return rows;
+  });
+
+  function buildComparisonInfo(result, entry) {
+    const info = {
+      previousText: entry.previous ? getResultValue(entry.previous) : '—',
+      badge: null,
+      wasText: null,
+    };
+    if (entry.trend === Trend.WORSENED) {
+      info.badge = { class: 'bg-danger', icon: 'bi bi-arrow-up', text: `+${entry.deltaPp} pp` };
+    } else if (entry.trend === Trend.IMPROVED) {
+      info.badge = {
+        class: 'bg-success',
+        icon: 'bi bi-arrow-down',
+        text: `-${Math.abs(entry.deltaPp)} pp`,
+      };
+    } else if (entry.trend === Trend.UNCHANGED) {
+      info.badge = {
+        class: 'text-muted fw-normal small',
+        icon: null,
+        text: 'No change',
+        plain: true,
+      };
+    } else if (entry.trend === Trend.NEW) {
+      info.badge = { class: 'bg-info text-dark', icon: null, text: 'New' };
+    }
+    if (entry.previous) {
+      const check = qualityCheckMap.value.get(result.hash);
+      const baseCheck = check || qualityCheckMap.value.get(entry.previous.hash);
+      const currentStatus = getCheckStatus(result, check);
+      const previousStatus = getCheckStatus(entry.previous, baseCheck);
+      if (previousStatus !== CheckStatus.UNKNOWN && previousStatus !== currentStatus) {
+        info.wasText = `(was ${previousStatus})`;
+      }
+    }
+    return info;
+  }
+
+  function prevInfo(result) {
+    return comparisonRows.value?.get(result.hash) || null;
+  }
+
+  function getCheckDisplayName(result) {
+    const check = qualityCheckMap.value.get(result.hash);
+    return check?.name || result.hash;
+  }
 
   const goBack = () => {
     router.go(-1);
@@ -412,8 +553,35 @@
       const checks = Array.isArray(checksData) ? checksData : [];
       qualityCheckMap.value = buildQualityCheckMap(checks);
 
+      // Load earlier reports of the same agent for the comparison picker
+      if (report.value?.agentId) {
+        try {
+          const reportsResponse = await apiService.getAgentReports(report.value.agentId, {
+            page: 0,
+            size: 100,
+          });
+          const reportsList =
+            reportsResponse?._embedded?.reports ||
+            reportsResponse?.reports ||
+            (Array.isArray(reportsResponse) ? reportsResponse : []);
+          const currentTimestamp = new Date(report.value.timestamp).getTime();
+          olderReports.value = reportsList
+            .filter(
+              (item) =>
+                item.id !== report.value.id && new Date(item.timestamp).getTime() < currentTimestamp
+            )
+            .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+        } catch (err) {
+          console.error('Failed to load earlier reports for comparison:', err);
+        }
+      }
+
       // Scroll to the specific check if hash is present
       await scrollToCheck();
+
+      if (compareToId.value) {
+        await loadBaseline(compareToId.value);
+      }
     } catch (err) {
       error.value = `Failed to load report: ${err.message || 'Unknown error'}`;
     } finally {
