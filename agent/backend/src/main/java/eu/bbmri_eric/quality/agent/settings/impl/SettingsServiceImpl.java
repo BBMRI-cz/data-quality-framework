@@ -48,7 +48,12 @@ public class SettingsServiceImpl implements SettingsService {
   @Override
   public SettingsDTO getSettings() {
     Map<String, String> values = loadSettingsMap();
-    return objectMapper.convertValue(values, SettingsDTO.class);
+    SettingsDTO dto = objectMapper.convertValue(values, SettingsDTO.class);
+    // Databases predating the setting row must keep sending automatically.
+    if (dto.getAutomaticReporting() == null) {
+      dto.setAutomaticReporting(Boolean.TRUE);
+    }
+    return dto;
   }
 
   @Override

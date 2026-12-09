@@ -125,6 +125,37 @@ class SettingsControllerTest {
 
   @Test
   @WithMockUser(username = "admin")
+  void automaticReporting_isUpdatableAndReadable() throws Exception {
+    SettingsDTO off = validSettingsDTO();
+    off.setAutomaticReporting(false);
+    mockMvc
+        .perform(
+            put("/api/settings")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(off)))
+        .andExpect(status().isOk());
+    mockMvc
+        .perform(get("/api/settings"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.automaticReporting").value(false));
+
+    // The test class is not transactional: restore the default so later tests see sending on.
+    SettingsDTO on = validSettingsDTO();
+    on.setAutomaticReporting(true);
+    mockMvc
+        .perform(
+            put("/api/settings")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(on)))
+        .andExpect(status().isOk());
+    mockMvc
+        .perform(get("/api/settings"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.automaticReporting").value(true));
+  }
+
+  @Test
+  @WithMockUser(username = "admin")
   void updateSettings_withNonHttpUrl_shouldReturn400() throws Exception {
     SettingsDTO dto = validSettingsDTO();
     dto.setFhirUrl("ftp://localhost:8080/fhir");

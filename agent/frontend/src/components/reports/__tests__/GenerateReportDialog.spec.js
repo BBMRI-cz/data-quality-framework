@@ -22,10 +22,17 @@ vi.mock('@/services/serverService.js', () => ({
   },
 }));
 
+vi.mock('@/services/settingsService.js', () => ({
+  settingsService: {
+    get: vi.fn(),
+  },
+}));
+
 import GenerateReportDialog from '@/components/reports/GenerateReportDialog.vue';
 import { notificationService } from '@/services/notificationService.js';
 import { noiseRefreshService } from '@/services/noiseRefreshService.js';
 import { serverService } from '@/services/serverService.js';
+import { settingsService } from '@/services/settingsService.js';
 
 const PLAN = {
   epsilonSpentLast365Days: 3.5,
@@ -67,11 +74,18 @@ function budgetText() {
     .textContent.trim();
 }
 
+function sendToggle() {
+  return document.body.querySelector('#send-to-servers');
+}
+
+const ACTIVE_SERVER = [{ name: 'Central One', status: 'ACTIVE' }];
+
 describe('GenerateReportDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     noiseRefreshService.getPlan.mockResolvedValue(planCopy());
-    serverService.getAll.mockResolvedValue([]);
+    serverService.getAll.mockResolvedValue(ACTIVE_SERVER);
+    settingsService.get.mockResolvedValue({ automaticReporting: true });
   });
 
   afterEach(() => {
@@ -253,22 +267,75 @@ describe('GenerateReportDialog', () => {
     expect(text).not.toContain('stays on this agent');
   });
 
-  it('says the report stays on the agent when no central server is active', async () => {
-    const wrapper = mountDialog();
-    await flushPromises();
-    expect(document.body.textContent).toContain('stays on this agent');
-
-    wrapper.unmount();
-    document.body.innerHTML = '';
+  it('forces the send toggle off and disabled when no central server is active', async () => {
     serverService.getAll.mockResolvedValue([{ name: 'Old Hub', status: 'PENDING' }]);
     mountDialog();
     await flushPromises();
 
+    expect(sendToggle().checked).toBe(false);
+    expect(sendToggle().disabled).toBe(true);
     const text = document.body.textContent;
     expect(text).toContain('No central server is connected');
     expect(text).toContain('stays on this agent');
-    expect(text).toContain('count toward the privacy budget');
+    expect(text).toContain('spends no privacy budget');
     expect(text).not.toContain('Old Hub');
+  });
+
+  it('defaults the send toggle to the automaticReporting setting', async () => {
+    settingsService.get.mockResolvedValue({ automaticReporting: false });
+    mountDialog();
+    await flushPromises();
+
+    expect(sendToggle().checked).toBe(false);
+    expect(sendToggle().disabled).toBe(false);
+    expect(budgetText()).toContain('0.000');
+    expect(document.body.textContent).not.toContain('Values to refresh');
+  });
+
+  it('treats a missing automaticReporting setting as on', async () => {
+    settingsService.get.mockResolvedValue({});
+    mountDialog();
+    await flushPromises();
+
+    expect(sendToggle().checked).toBe(true);
+  });
+
+  it('skips the refresh and emits confirm with false when the toggle is off', async () => {
+    settingsService.get.mockResolvedValue({ automaticReporting: false });
+    const wrapper = mountDialog();
+    await flushPromises();
+
+    findButtonByText('Generate report').click();
+    await flushPromises();
+
+    expect(noiseRefreshService.refresh).not.toHaveBeenCalled();
+    expect(wrapper.emitted('confirm')).toEqual([[false]]);
+  });
+
+  it('requests the refresh and emits confirm with true when the toggle is on', async () => {
+    noiseRefreshService.refresh.mockResolvedValue(undefined);
+    const wrapper = mountDialog();
+    await flushPromises();
+
+    findButtonByText('Generate report').click();
+    await flushPromises();
+
+    expect(noiseRefreshService.refresh).toHaveBeenCalled();
+    expect(wrapper.emitted('confirm')).toEqual([[true]]);
+  });
+
+  it('says the report stays on the agent when the toggle is turned off', async () => {
+    mountDialog();
+    await flushPromises();
+
+    sendToggle().click();
+    await flushPromises();
+
+    const text = document.body.textContent;
+    expect(text).toContain('stays on this agent and is not sent to any central server');
+    expect(text).not.toContain('This report will be sent to');
+    expect(text).not.toContain('Values to refresh');
+    expect(budgetText()).toContain('0.000');
   });
 
   it('keeps the plan visible and shows no server notice when the server request fails', async () => {

@@ -72,14 +72,19 @@
               number-class="text-primary"
             />
             <StatCard
-              :number="formatEpsilon(calculateEpsilonUsed())"
-              label="Privacy Budget Used"
+              :number="formatEpsilon(isLocalOnly() ? 0 : calculateEpsilonUsed())"
+              :label="isLocalOnly() ? 'Privacy Budget Used (not shared)' : 'Privacy Budget Used'"
               :number-class="isOverBudget() ? 'text-danger' : 'text-success'"
             />
           </div>
 
           <div class="mb-4">
-            <div class="filter-label">Status:</div>
+            <div class="status-line">
+              <span class="filter-label">Status:</span>
+              <span :class="sharing.variant" :title="sharing.title || null">
+                {{ sharing.label }}
+              </span>
+            </div>
             <FilterComponent v-model="selectedStatus" :elements="statuses" />
           </div>
 
@@ -222,6 +227,7 @@
   import ActionButton from '@/components/ActionButton.vue';
   import FilterComponent from '@/components/FilterComponent.vue';
   import { useReportStore } from '@/stores/reportStore.js';
+  import { sharingStatus } from '@/utils/reportSharing.js';
   import {
     CHECK_STATUS,
     formatOccurrenceRate,
@@ -250,6 +256,8 @@
   const statuses = [CHECK_STATUS.PASSED, CHECK_STATUS.WARNING, CHECK_STATUS.FAILED];
   const resultSummary = computed(() => getResultSummary(report.value));
   const isGenerating = computed(() => report.value?.status === 'GENERATING');
+  const sharing = computed(() => sharingStatus(report.value));
+  const isLocalOnly = () => report.value?.sendToServers === false;
 
   const GENERATING_POLL_INTERVAL_MS = 2000;
   let pollTimer = null;
@@ -348,6 +356,7 @@
   };
 
   const isOverBudget = () => {
+    if (isLocalOnly()) return false;
     return calculateEpsilonUsed() > report.value.epsilonBudget;
   };
 
@@ -469,6 +478,16 @@
     margin-bottom: 0.5rem;
     text-transform: uppercase;
     letter-spacing: 0.5px;
+  }
+
+  .status-line {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+  }
+
+  .status-line .filter-label {
+    margin-bottom: 0;
   }
 
   .result-card {

@@ -296,9 +296,9 @@
     });
   };
 
-  const handleReportConfirmed = async () => {
+  const handleReportConfirmed = async (sendToServers) => {
     showGenerateDialog.value = false;
-    await reportStore.generateReport();
+    await reportStore.generateReport(sendToServers);
   };
 </script>
 

@@ -22,6 +22,9 @@ import eu.bbmri_eric.quality.agent.dataquality.dto.ReportDTO;
 import eu.bbmri_eric.quality.agent.dataquality.dto.ReportFilterDTO;
 import eu.bbmri_eric.quality.agent.dataquality.dto.ReportUpdateDTO;
 import eu.bbmri_eric.quality.agent.dataquality.exception.ReportGenerationInProgressException;
+import eu.bbmri_eric.quality.agent.settings.domain.Settings;
+import eu.bbmri_eric.quality.agent.settings.impl.SettingsRepository;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +43,7 @@ class ReportServiceImplTest {
   @Autowired private ReportRepository reportRepository;
   @Autowired private ReportService reportService;
   @Autowired private StaleReportReaper staleReportReaper;
+  @Autowired private SettingsRepository settingsRepository;
   @MockitoBean private QualityCheckService cqlQueryService;
   @MockitoBean private ReportPipeline reportPipeline;
 
@@ -187,6 +191,73 @@ class ReportServiceImplTest {
           .isEqualTo(ReportStatus.FAILED);
       assertThat(reportRepository.findById(fresh.getId()).orElseThrow().getStatus())
           .isEqualTo(ReportStatus.GENERATING);
+    }
+  }
+
+  @Nested
+  @DisplayName("Send to servers")
+  class SendToServers {
+
+    private void setAutomaticReporting(boolean value) {
+      settingsRepository.save(new Settings("automaticReporting", String.valueOf(value)));
+    }
+
+    @Test
+    @DisplayName("should follow the setting when the request omits sendToServers")
+    void create_withoutSendToServers_usesSetting() {
+      setAutomaticReporting(false);
+
+      ReportDTO created = reportService.create(new ReportCreateDTO());
+
+      assertThat(created.getSendToServers()).isFalse();
+      ReportDTO reread = reportService.findById(created.getId());
+      assertThat(reread.getSendToServers()).isFalse();
+      assertThat(reread.getSharedAt()).isNull();
+    }
+
+    @Test
+    @DisplayName("should read a missing setting row as automatic reporting on")
+    void create_withMissingSettingRow_sends() {
+      settingsRepository.deleteById("automaticReporting");
+
+      ReportDTO created = reportService.create(new ReportCreateDTO());
+
+      assertThat(created.getSendToServers()).isTrue();
+    }
+
+    @Test
+    @DisplayName("should stay local only when the request says so against an enabled setting")
+    void create_withExplicitFalseAndSettingOn_staysLocalOnly() {
+      ReportCreateDTO create = new ReportCreateDTO();
+      create.setSendToServers(false);
+
+      ReportDTO created = reportService.create(create);
+
+      assertThat(created.getSendToServers()).isFalse();
+    }
+
+    @Test
+    @DisplayName("should send when the request asks explicitly against a disabled setting")
+    void create_withExplicitTrueAndSettingOff_sends() {
+      setAutomaticReporting(false);
+      ReportCreateDTO create = new ReportCreateDTO();
+      create.setSendToServers(true);
+
+      ReportDTO created = reportService.create(create);
+
+      assertThat(created.getSendToServers()).isTrue();
+    }
+
+    @Test
+    @DisplayName("should stamp sharedAt only on the first mark")
+    void markShared_calledTwice_keepsFirstTimestamp() {
+      reportService.markShared(testReport.getId());
+      LocalDateTime first = reportService.findById(testReport.getId()).getSharedAt();
+      assertThat(first).isNotNull();
+
+      reportService.markShared(testReport.getId());
+
+      assertThat(reportService.findById(testReport.getId()).getSharedAt()).isEqualTo(first);
     }
   }
 

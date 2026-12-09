@@ -41,7 +41,11 @@ class EntityTotalObfuscator {
     NoiseRefreshPolicy refreshPolicy =
         new NoiseRefreshPolicy(LocalDateTime.now(clock), parameters.refreshPeriodDays());
     LedgerReleaser ledgerReleaser =
-        new LedgerReleaser(releaser, noiseLedger, report.getId(), refreshPolicy);
+        new LedgerReleaser(
+            releaser,
+            LocalOnlyNoiseLedger.forReport(noiseLedger, report),
+            report.getId(),
+            refreshPolicy);
     double epsilonPerTotal = PrivacyBudget.epsilonPerEntityTotal(parameters.epsilon());
     report.setObfuscatedNumberOfEntities(
         release(patientTotal(report), ledgerReleaser, epsilonPerTotal));
