@@ -299,27 +299,39 @@
     return allReports;
   };
 
+  let baselineRequestId = 0;
+
   const loadBaseline = async (id) => {
+    const requestId = ++baselineRequestId;
     if (!id) {
       baseline.value = null;
+      comparisonLoading.value = false;
       return;
     }
     if (!olderReports.value.some((r) => r.id === id)) {
       baseline.value = null;
       compareToId.value = '';
+      comparisonLoading.value = false;
       return;
     }
     comparisonLoading.value = true;
     try {
-      baseline.value = await apiService.getReport(id);
+      const data = await apiService.getReport(id);
+      if (requestId === baselineRequestId) {
+        baseline.value = data;
+      }
     } catch (err) {
       console.error('Failed to load comparison report:', err);
-      const { notificationService } = await import('@/services/notificationService.js');
-      notificationService.error('Comparison Failed', err?.message || 'Unknown error');
-      compareToId.value = '';
-      baseline.value = null;
+      if (requestId === baselineRequestId) {
+        const { notificationService } = await import('@/services/notificationService.js');
+        notificationService.error('Comparison Failed', err?.message || 'Unknown error');
+        compareToId.value = '';
+        baseline.value = null;
+      }
     } finally {
-      comparisonLoading.value = false;
+      if (requestId === baselineRequestId) {
+        comparisonLoading.value = false;
+      }
     }
   };
 
