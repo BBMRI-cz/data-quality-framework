@@ -6,7 +6,6 @@ import eu.bbmri_eric.quality.server.dataquality.ReportPublicationService;
 import eu.bbmri_eric.quality.server.dataquality.domain.PublicationStamp;
 import eu.bbmri_eric.quality.server.dataquality.domain.PublishedReport;
 import eu.bbmri_eric.quality.server.dataquality.dto.ReportPublicationDTO;
-import eu.bbmri_eric.quality.server.user.AuthenticationContextService;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Collection;
@@ -14,8 +13,6 @@ import java.util.HashMap;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 /** Service implementation that freezes a report into an immutable public snapshot. */
 @Service
@@ -25,15 +22,15 @@ class ReportPublicationServiceImpl implements ReportPublicationService {
 
   private final PublishedReportRepository publishedReportRepository;
   private final ReportPublicationRenderer reportPublicationRenderer;
-  private final AuthenticationContextService authenticationContextService;
+  private final PublicationContext publicationContext;
 
   ReportPublicationServiceImpl(
       PublishedReportRepository publishedReportRepository,
       ReportPublicationRenderer reportPublicationRenderer,
-      AuthenticationContextService authenticationContextService) {
+      PublicationContext publicationContext) {
     this.publishedReportRepository = publishedReportRepository;
     this.reportPublicationRenderer = reportPublicationRenderer;
-    this.authenticationContextService = authenticationContextService;
+    this.publicationContext = publicationContext;
   }
 
   @Override
@@ -83,13 +80,7 @@ class ReportPublicationServiceImpl implements ReportPublicationService {
 
   @Override
   public String publicUrl(String reportId) {
-    if (RequestContextHolder.getRequestAttributes() == null) {
-      return null;
-    }
-    return ServletUriComponentsBuilder.fromCurrentContextPath()
-        .path("/api/v1/published-reports/{reportId}")
-        .buildAndExpand(reportId)
-        .toUriString();
+    return publicationContext.publicUrl(reportId);
   }
 
   private void requireNotPublished(String reportId) {
@@ -100,7 +91,7 @@ class ReportPublicationServiceImpl implements ReportPublicationService {
 
   private PublicationStamp stamp(String reportId) {
     Instant publishedAt = Instant.now().truncatedTo(ChronoUnit.MILLIS);
-    String publishedBy = authenticationContextService.getCurrentUser().getUsername();
+    String publishedBy = publicationContext.currentUsername();
     return new PublicationStamp(reportId, publishedBy, publishedAt);
   }
 

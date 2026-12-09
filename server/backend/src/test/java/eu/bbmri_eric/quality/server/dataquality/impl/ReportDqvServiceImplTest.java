@@ -99,7 +99,7 @@ class ReportDqvServiceImplTest {
             reportRepository,
             agentRepository,
             buildPropertiesProvider,
-            "",
+            new DqvBaseIri(""),
             new ReportProvenanceRdf());
   }
 
@@ -551,7 +551,7 @@ class ReportDqvServiceImplTest {
             reportRepository,
             agentRepository,
             Mockito.mock(ObjectProvider.class),
-            "https://dq.example.org/fdqf",
+            new DqvBaseIri("https://dq.example.org/fdqf"),
             new ReportProvenanceRdf());
 
     String turtle = configuredService.exportDqv(report.getId());

@@ -54,41 +54,18 @@ class PublishedReportController {
     }
     String etag = etag(snapshot, representation);
     if (isNotModified(ifNoneMatch, etag)) {
-      return notModified(snapshot, representation, reportId);
+      return headers(ResponseEntity.status(HttpStatus.NOT_MODIFIED), etag, reportId).build();
     }
-    return ok(snapshot, representation, etag, reportId);
-  }
-
-  private ResponseEntity<byte[]> ok(
-      ReportPublicationService.Snapshot snapshot,
-      Representation representation,
-      String etag,
-      String reportId) {
-    return builder(snapshot, representation, etag, reportId)
-        .contentType(representation.contentType)
+    return headers(ResponseEntity.ok().contentType(representation.contentType), etag, reportId)
         .body(body(snapshot, representation));
   }
 
-  private ResponseEntity<byte[]> notModified(
-      ReportPublicationService.Snapshot snapshot, Representation representation, String reportId) {
-    ResponseEntity.BodyBuilder builder =
-        ResponseEntity.status(HttpStatus.NOT_MODIFIED)
-            .eTag(etag(snapshot, representation))
-            .cacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable())
-            .header(HttpHeaders.VARY, HttpHeaders.ACCEPT);
-    return addLinkAlternates(builder, reportPublicationService.publicUrl(reportId)).build();
-  }
-
-  private ResponseEntity.BodyBuilder builder(
-      ReportPublicationService.Snapshot snapshot,
-      Representation representation,
-      String etag,
-      String reportId) {
-    ResponseEntity.BodyBuilder builder =
-        ResponseEntity.ok()
-            .eTag(etag)
-            .cacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable())
-            .header(HttpHeaders.VARY, HttpHeaders.ACCEPT);
+  private ResponseEntity.BodyBuilder headers(
+      ResponseEntity.BodyBuilder builder, String etag, String reportId) {
+    builder
+        .eTag(etag)
+        .cacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable())
+        .header(HttpHeaders.VARY, HttpHeaders.ACCEPT);
     return addLinkAlternates(builder, reportPublicationService.publicUrl(reportId));
   }
 
