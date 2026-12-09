@@ -451,6 +451,126 @@ class ReportPublicationControllerTest {
         .andExpect(result -> assertEquals(turtle, result.getResponse().getContentAsString()));
   }
 
+  @Test
+  @WithUserDetails("admin")
+  void publicView_shouldFallBackToAcceptWhenFormatParamIsBlank() throws Exception {
+    Report report = seedReportWithResult();
+    publishAndGetSha256(report);
+
+    mockMvc
+        .perform(
+            get(API_V1_PUBLISHED_REPORTS_ID, report.getId())
+                .param("format", "")
+                .accept("text/html"))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/html;charset=UTF-8"));
+
+    mockMvc
+        .perform(get(API_V1_PUBLISHED_REPORTS_ID, report.getId()).param("format", " "))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/turtle;charset=UTF-8"));
+  }
+
+  @Test
+  @WithUserDetails("admin")
+  void publicView_shouldPreferTurtleForWildcardSubtypeAccept() throws Exception {
+    Report report = seedReportWithResult();
+    String storedTurtle = storedTurtleOrPublish(report);
+
+    mockMvc
+        .perform(get(API_V1_PUBLISHED_REPORTS_ID, report.getId()).accept("text/*"))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/turtle;charset=UTF-8"))
+        .andExpect(result -> assertEquals(storedTurtle, result.getResponse().getContentAsString()));
+  }
+
+  @Test
+  @WithUserDetails("admin")
+  void publicView_shouldRespectQualityValuesInAcceptHeader() throws Exception {
+    Report report = seedReportWithResult();
+    publishAndGetSha256(report);
+
+    mockMvc
+        .perform(
+            get(API_V1_PUBLISHED_REPORTS_ID, report.getId())
+                .accept("application/*;q=0.5, text/turtle;q=0.9"))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/turtle;charset=UTF-8"));
+
+    mockMvc
+        .perform(
+            get(API_V1_PUBLISHED_REPORTS_ID, report.getId())
+                .accept("application/ld+json;q=1.0, text/turtle;q=0.2"))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "application/ld+json;charset=UTF-8"));
+  }
+
+  @Test
+  @WithUserDetails("admin")
+  void publicView_shouldReturnNotAcceptableForAcceptWithOnlyZeroQualityEntries() throws Exception {
+    Report report = seedReportWithResult();
+    storedTurtleOrPublish(report);
+
+    mockMvc
+        .perform(
+            get(API_V1_PUBLISHED_REPORTS_ID, report.getId())
+                .accept("text/html;q=0, text/turtle;q=0"))
+        .andExpect(status().isNotAcceptable());
+  }
+
+  @Test
+  @WithUserDetails("admin")
+  void publicView_shouldReturnNotModifiedForAsteriskIfNoneMatch() throws Exception {
+    Report report = seedReportWithResult();
+    String sha256 = publishAndGetSha256(report);
+
+    mockMvc
+        .perform(
+            get(API_V1_PUBLISHED_REPORTS_ID, report.getId())
+                .accept(TEXT_TURTLE)
+                .header(HttpHeaders.IF_NONE_MATCH, "*"))
+        .andExpect(status().isNotModified())
+        .andExpect(header().string(HttpHeaders.ETAG, "\"" + sha256 + "-ttl\""));
+  }
+
+  @Test
+  @WithUserDetails("admin")
+  void publicView_shouldMatchWeakValidatorsInIfNoneMatch() throws Exception {
+    Report report = seedReportWithResult();
+    publishAndGetSha256(report);
+    String etag = fetchEtag(report.getId(), TEXT_TURTLE);
+
+    mockMvc
+        .perform(
+            get(API_V1_PUBLISHED_REPORTS_ID, report.getId())
+                .accept(TEXT_TURTLE)
+                .header(HttpHeaders.IF_NONE_MATCH, "W/" + etag))
+        .andExpect(status().isNotModified());
+
+    mockMvc
+        .perform(
+            get(API_V1_PUBLISHED_REPORTS_ID, report.getId())
+                .accept(TEXT_TURTLE)
+                .header(HttpHeaders.IF_NONE_MATCH, "W/\"not-the-right-tag\""))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  @WithUserDetails("admin")
+  void publicView_shouldMatchAnyValidatorInIfNoneMatchList() throws Exception {
+    Report report = seedReportWithResult();
+    publishAndGetSha256(report);
+    String etag = fetchEtag(report.getId(), TEXT_TURTLE);
+
+    mockMvc
+        .perform(
+            get(API_V1_PUBLISHED_REPORTS_ID, report.getId())
+                .accept(TEXT_TURTLE)
+                .header(
+                    HttpHeaders.IF_NONE_MATCH, "\"00000000000000000000000000000000-ttl\", " + etag))
+        .andExpect(status().isNotModified());
+  }
+
   private Report seedReportWithResult() {
     QualityCheck check =
         new QualityCheck("Missing birth date", "Share missing birth date.", 2.0, 10.0);
@@ -507,6 +627,15 @@ class ReportPublicationControllerTest {
         .andReturn()
         .getResponse()
         .getContentAsString();
+  }
+
+  private String fetchEtag(String reportId, String accept) throws Exception {
+    return mockMvc
+        .perform(get(API_V1_PUBLISHED_REPORTS_ID, reportId).accept(accept))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getHeader(HttpHeaders.ETAG);
   }
 
   private static Model parse(String content, Lang lang) {

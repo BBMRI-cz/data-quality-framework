@@ -112,7 +112,7 @@ class PublishedReportController {
       return Representation.TURTLE;
     }
     return Arrays.stream(Representation.values())
-        .filter(representation -> quality(accepted, representation) >= 0)
+        .filter(representation -> quality(accepted, representation) > 0)
         .max(
             Comparator.comparingDouble(
                     (Representation representation) -> quality(accepted, representation))
