@@ -58,10 +58,10 @@ export const useReportStore = defineStore('report', {
       }
     },
 
-    async generateReport() {
+    async generateReport(sendToServers) {
       this.isGenerating = true;
       try {
-        const report = await reportService.generate();
+        const report = await reportService.generate(sendToServers);
         const reportUrl = report._links.self.href;
 
         const completed = await reportService.pollUntilComplete(reportUrl);

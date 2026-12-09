@@ -53,7 +53,10 @@ cosign verify ghcr.io/bbmri-cz/data-quality-server:latest \
 
 ### What the server receives
 
-For every report, the agent sends:
+Only reports marked for sending leave the agent: with the default settings that is every report, and an agent
+whose administrator turns reporting off sends only the reports whose **Generate report** dialog kept sending on
+(see [Local-only reports](./privacy-configuration.md#local-only-reports)). For every report it sends, the agent
+sends:
 
 - for each quality check, the share of patients it affects (for example 0.07 for 7 %), rounded to two decimals;
 - the number of patients and the number of samples at the site.
@@ -72,8 +75,9 @@ accurate results and weaker protection.
 Two more safeguards work on top of the noise:
 
 - **Small counts are hidden.** A noisy count below the minimum threshold (default 50) is reported as 0.
-- **Unchanged numbers are not re-randomised.** Reports run every day. If each report drew new noise, someone could
-  average many reports and cancel the noise out. So the agent resends its published noisy value unchanged until either
+- **Unchanged numbers are not re-randomised.** With automatic reporting on (the default), reports run every day.
+  If each report drew new noise, someone could average many reports and cancel the noise out. So the agent resends
+  its published noisy value unchanged until either
   an administrator ticks the value for a fresh draw in the dialog that opens when you click **Generate Report**, or
   the scheduled baseline is reached (the *scheduled noise refresh* setting `noiseRefreshPeriodDays`, default 90 days).
   A new check gets its first draw immediately. The agent records every fresh draw in its own noise ledger, and each

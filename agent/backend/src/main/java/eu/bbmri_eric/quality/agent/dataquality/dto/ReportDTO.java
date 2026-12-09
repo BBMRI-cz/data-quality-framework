@@ -19,5 +19,10 @@ public class ReportDTO {
   private double epsilonBudget;
   private Integer numberOfEntities;
   private Integer numberOfSecondaryEntities;
+  private Boolean sendToServers;
+
+  @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
+  private LocalDateTime sharedAt;
+
   private List<ReportResultDTO> results;
 }

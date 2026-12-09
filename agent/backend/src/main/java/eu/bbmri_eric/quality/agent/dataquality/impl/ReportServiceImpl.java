@@ -18,6 +18,9 @@ import eu.bbmri_eric.quality.agent.dataquality.dto.ReportUpdateDTO;
 import eu.bbmri_eric.quality.agent.dataquality.event.NewReportEvent;
 import eu.bbmri_eric.quality.agent.dataquality.exception.ReportGenerationInProgressException;
 import eu.bbmri_eric.quality.agent.settings.SettingsService;
+import eu.bbmri_eric.quality.agent.settings.dto.SettingsDTO;
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
@@ -38,6 +41,7 @@ class ReportServiceImpl implements ReportService {
   private final EventPublisher publisher;
   private final StaleReportReaper staleReportReaper;
   private final ObfuscatedReportAssembler obfuscatedReportAssembler;
+  private final Clock clock;
 
   ReportServiceImpl(
       ReportRepository reportRepository,
@@ -45,13 +49,15 @@ class ReportServiceImpl implements ReportService {
       ModelMapper modelMapper,
       EventPublisher publisher,
       StaleReportReaper staleReportReaper,
-      ObfuscatedReportAssembler obfuscatedReportAssembler) {
+      ObfuscatedReportAssembler obfuscatedReportAssembler,
+      Clock clock) {
     this.reportRepository = reportRepository;
     this.settingsService = settingsService;
     this.modelMapper = modelMapper;
     this.publisher = publisher;
     this.staleReportReaper = staleReportReaper;
     this.obfuscatedReportAssembler = obfuscatedReportAssembler;
+    this.clock = clock;
   }
 
   @Override
@@ -67,12 +73,21 @@ class ReportServiceImpl implements ReportService {
     if (!blockingReports.isEmpty()) {
       throw new ReportGenerationInProgressException(blockingReports.getFirst().getId());
     }
+    SettingsDTO settings = settingsService.getSettings();
     Report report = new Report();
-    report.setEpsilonBudget(settingsService.getSettings().getEpsilon());
+    report.setEpsilonBudget(settings.getEpsilon());
+    report.setSendToServers(resolveSendToServers(createDTO, settings));
     report = reportRepository.save(report);
     log.info("Created report with id: {}", report.getId());
     publisher.publishEvent(new NewReportEvent(report.getId()));
     return modelMapper.map(report, ReportDTO.class);
+  }
+
+  /** An explicit request wins; otherwise the automaticReporting setting decides. */
+  private static Boolean resolveSendToServers(ReportCreateDTO createDTO, SettingsDTO settings) {
+    return createDTO.getSendToServers() != null
+        ? createDTO.getSendToServers()
+        : !Boolean.FALSE.equals(settings.getAutomaticReporting());
   }
 
   @Override
@@ -178,5 +193,14 @@ class ReportServiceImpl implements ReportService {
             .findById(id)
             .orElseThrow(() -> new EntityNotFoundException("Report not found with id: " + id));
     return obfuscatedReportAssembler.assemble(report);
+  }
+
+  @Override
+  @Transactional
+  public void markShared(Long id) {
+    int updated = reportRepository.markShared(id, LocalDateTime.now(clock));
+    if (updated > 0) {
+      log.info("Marked report {} as shared", id);
+    }
   }
 }
