@@ -40,6 +40,9 @@ public class ReportDTO {
   @Schema(description = "Privacy parameters that produced this report, if the agent reported them")
   private PrivacyMetadataDTO privacy;
 
+  @Schema(description = "Public publication of this report, if it has been published")
+  private ReportPublicationDTO publication;
+
   public ReportDTO() {}
 
   public String getId() {
@@ -104,5 +107,13 @@ public class ReportDTO {
 
   public void setPrivacy(PrivacyMetadataDTO privacy) {
     this.privacy = privacy;
+  }
+
+  public ReportPublicationDTO getPublication() {
+    return publication;
+  }
+
+  public void setPublication(ReportPublicationDTO publication) {
+    this.publication = publication;
   }
 }

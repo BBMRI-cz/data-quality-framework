@@ -13,6 +13,7 @@ import eu.bbmri_eric.quality.server.dataquality.domain.QualityCheck;
 import eu.bbmri_eric.quality.server.dataquality.domain.QualityCheckVersion;
 import eu.bbmri_eric.quality.server.dataquality.domain.QueryType;
 import eu.bbmri_eric.quality.server.dataquality.domain.Report;
+import eu.bbmri_eric.quality.server.dataquality.dto.ReportPublicationDTO;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -135,6 +136,26 @@ class ReportPdfServiceImplTest {
     assertTrue(text.contains("N/A"), "missing timestamp/totals render as N/A");
     assertFalse(
         text.contains("of records have this problem"), "no result rows expected for empty report");
+  }
+
+  @Test
+  void renderReportSummaryHtml_withPublication_containsAlternateLinksAndSha256() {
+    when(reportRepository.findById(REPORT_ID)).thenReturn(Optional.of(report()));
+    when(agentRepository.findById(AGENT_ID)).thenReturn(Optional.of(new Agent(AGENT_ID)));
+    when(buildPropertiesProvider.getIfAvailable()).thenReturn(null);
+    ReportPublicationDTO publication =
+        new ReportPublicationDTO(
+            Instant.parse("2026-02-01T08:00:00Z"),
+            "admin",
+            "http://localhost/api/v1/published-reports/" + REPORT_ID,
+            "d1b3f4a9c7e60524b0c1d2e3f4051627");
+
+    String html = service.renderReportSummaryHtml(REPORT_ID, publication);
+
+    assertTrue(html.contains("d1b3f4a9c7e60524b0c1d2e3f4051627"));
+    assertTrue(html.contains("rel=\"alternate\""));
+    assertTrue(html.contains("?format=ttl"));
+    assertTrue(html.contains("?format=jsonld"));
   }
 
   @Test

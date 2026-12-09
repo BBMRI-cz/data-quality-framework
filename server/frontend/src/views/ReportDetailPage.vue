@@ -33,6 +33,23 @@
           <span v-if="isDownloadingDqv">Downloading...</span>
           <span v-else>Export DQV (Turtle)</span>
         </button>
+        <span v-if="report?.publication" class="badge bg-success align-self-center">
+          <i class="bi bi-globe2 me-1" aria-hidden="true"></i>Public
+        </span>
+        <button
+          v-if="report?.publication && authStore.isAdmin"
+          class="btn btn-outline-secondary btn-sm"
+          @click="copyPublicLink"
+        >
+          <i class="bi bi-clipboard me-2" aria-hidden="true"></i>Copy public link
+        </button>
+        <button
+          v-if="report && !report.publication && authStore.isAdmin"
+          class="btn btn-outline-success btn-sm"
+          @click="showPublishConfirm = true"
+        >
+          <i class="bi bi-globe2 me-2" aria-hidden="true"></i>Publish publicly
+        </button>
       </div>
 
       <!-- Loading state -->
@@ -142,6 +159,27 @@
         </div>
       </template>
     </div>
+
+    <ConfirmModal
+      v-if="report"
+      :show="showPublishConfirm"
+      title="Publish Report Publicly"
+      subtitle="This action is permanent"
+      icon="bi bi-globe2"
+      message="This cannot be undone. The report will be publicly accessible without login, forever, even if the agent is deleted."
+      confirm-text="Yes, Publish"
+      :loading="publishing"
+      @close="showPublishConfirm = false"
+      @confirm="publishReport"
+    >
+      <template #body>
+        <p class="text-muted small mb-0 text-start">
+          Anyone on the internet will be able to read this report's DQV export, including the agent
+          name and version, check names and descriptions, the noisy results and the privacy
+          parameters.
+        </p>
+      </template>
+    </ConfirmModal>
   </div>
 </template>
 
@@ -152,7 +190,10 @@
   import PageHeader from '@/components/ui/PageHeader.vue';
   import StatsCard from '@/components/ui/StatsCard.vue';
   import ValuesFilter from '@/components/ui/ValuesFilter.vue';
+  import ConfirmModal from '@/components/ConfirmModal.vue';
   import { apiService } from '@/services/apiService.js';
+  import { notificationService } from '@/services/notificationService.js';
+  import { authStore } from '@/stores/authStore.js';
   import {
     getCheckStatus,
     CheckStatus,
@@ -169,6 +210,8 @@
   const agent = ref(null);
   const isDownloading = ref(false);
   const isDownloadingDqv = ref(false);
+  const showPublishConfirm = ref(false);
+  const publishing = ref(false);
   useHead({
     title: computed(() => (report.value?.id ? `Report ${report.value.id}` : 'Report Detail')),
   });
@@ -244,10 +287,41 @@
         await apiService.downloadReportSummary(report.value.id);
       }
     } catch (err) {
-      const { notificationService } = await import('@/services/notificationService.js');
       notificationService.error('Download Failed', err?.message || 'Unknown error');
     } finally {
       downloading.value = false;
+    }
+  };
+
+  const copyPublicLink = async () => {
+    const url = report.value?.publication?.url;
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      notificationService.success(
+        'Link Copied',
+        'The public URL has been copied to your clipboard.'
+      );
+    } catch (err) {
+      console.error('Failed to copy public link:', err);
+      notificationService.error('Copy Failed', err?.message || 'Could not copy the public link.');
+    }
+  };
+
+  const publishReport = async () => {
+    if (!report.value?.id || publishing.value) return;
+    publishing.value = true;
+    try {
+      await apiService.publishReport(report.value.id);
+      showPublishConfirm.value = false;
+      notificationService.success('Report Published', 'The report is now publicly available.');
+      report.value = await apiService.getReport(report.value.id);
+    } catch (err) {
+      console.error('Failed to publish report:', err);
+      const message = err.response?.data?.message || err.message || 'Failed to publish report';
+      notificationService.error('Publish Failed', message);
+    } finally {
+      publishing.value = false;
     }
   };
 

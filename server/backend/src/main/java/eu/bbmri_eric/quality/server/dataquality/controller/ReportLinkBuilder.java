@@ -6,6 +6,7 @@ import eu.bbmri_eric.quality.server.common.LinkBuilder;
 import eu.bbmri_eric.quality.server.common.dto.FilterDTO;
 import eu.bbmri_eric.quality.server.common.dto.PageResponse;
 import eu.bbmri_eric.quality.server.dataquality.dto.ReportDTO;
+import eu.bbmri_eric.quality.server.dataquality.dto.ReportPublicationDTO;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.springframework.hateoas.CollectionModel;
@@ -22,6 +23,14 @@ final class ReportLinkBuilder {
     return EntityModel.of(reportDto)
         .add(linkTo(methodOn(ReportController.class).findById(reportDto.getId())).withSelfRel())
         .add(linkTo(ReportController.class).withRel("reports"));
+  }
+
+  public EntityModel<ReportPublicationDTO> toPublicationModel(
+      String reportId, ReportPublicationDTO publication) {
+    return EntityModel.of(publication)
+        .add(
+            linkTo(methodOn(ReportPublicationController.class).publication(reportId)).withSelfRel())
+        .add(linkTo(methodOn(ReportController.class).findById(reportId)).withRel("report"));
   }
 
   public CollectionModel<EntityModel<ReportDTO>> toCollectionModel(List<ReportDTO> reports) {

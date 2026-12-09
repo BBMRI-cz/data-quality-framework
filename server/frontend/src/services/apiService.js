@@ -155,6 +155,11 @@ class ApiService {
     );
   }
 
+  async publishReport(reportId) {
+    const response = await api.post(`${REPORTS_URL}/${reportId}/publication`);
+    return response.data;
+  }
+
   async createQualityCheck(data) {
     const response = await api.post(QUALITY_CHECKS_URL, data);
     return response.data;
