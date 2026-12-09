@@ -109,7 +109,10 @@
           :comparison="comparison"
           :current-total-patients="report.totalPatients ?? null"
           :loading="comparisonLoading"
+          :has-more="olderReportsHasMore"
+          :loading-more="olderReportsLoading"
           :check-name="getCheckDisplayName"
+          @load-more="loadOlderReports"
         />
 
         <!-- Results Section -->
@@ -214,6 +217,9 @@
   const selectedStatus = ref(null);
   const statuses = [CheckStatus.PASSED, CheckStatus.WARNING, CheckStatus.FAILED];
   const olderReports = ref([]);
+  const olderReportsPage = ref(0);
+  const olderReportsHasMore = ref(true);
+  const olderReportsLoading = ref(false);
   const baseline = ref(null);
   const comparisonLoading = ref(false);
 
@@ -282,22 +288,36 @@
     },
   });
 
-  const fetchAllAgentReports = async (agentId) => {
-    const size = 100;
-    const allReports = [];
-    for (let page = 0; ; page += 1) {
-      const response = await apiService.getAgentReports(agentId, { page, size });
-      const reportsList =
-        response?._embedded?.reports ||
-        response?.reports ||
-        (Array.isArray(response) ? response : []);
-      if (reportsList.length === 0) break;
-      allReports.push(...reportsList);
-      const totalPages = response?.page?.totalPages;
-      if (!totalPages || page + 1 >= totalPages) break;
+  const OLDER_REPORTS_PAGE_SIZE = 10;
+
+  const loadOlderReports = async () => {
+    if (!report.value?.agentId || olderReportsLoading.value || !olderReportsHasMore.value) {
+      return;
     }
-    return allReports;
+    olderReportsLoading.value = true;
+    try {
+      const response = await apiService.getAgentReports(report.value.agentId, {
+        page: olderReportsPage.value,
+        size: OLDER_REPORTS_PAGE_SIZE,
+        before: report.value.timestamp,
+      });
+      olderReports.value.push(...extractReports(response));
+      const page = response?.page;
+      olderReportsHasMore.value = page ? page.number + 1 < page.totalPages : false;
+      olderReportsPage.value += 1;
+    } catch (err) {
+      console.error('Failed to load earlier reports for comparison:', err);
+      olderReportsHasMore.value = false;
+    } finally {
+      olderReportsLoading.value = false;
+    }
   };
+
+  function extractReports(response) {
+    return (
+      response?._embedded?.reports || response?.reports || (Array.isArray(response) ? response : [])
+    );
+  }
 
   let baselineRequestId = 0;
 
@@ -308,18 +328,16 @@
       comparisonLoading.value = false;
       return;
     }
-    if (!olderReports.value.some((r) => r.id === id)) {
-      baseline.value = null;
-      compareToId.value = '';
-      comparisonLoading.value = false;
-      return;
-    }
     comparisonLoading.value = true;
     try {
       const data = await apiService.getReport(id);
-      if (requestId === baselineRequestId) {
-        baseline.value = data;
+      if (requestId !== baselineRequestId) return;
+      if (!isEarlierReportOfSameAgent(data)) {
+        baseline.value = null;
+        compareToId.value = '';
+        return;
       }
+      baseline.value = data;
     } catch (err) {
       console.error('Failed to load comparison report:', err);
       if (requestId === baselineRequestId) {
@@ -334,6 +352,13 @@
       }
     }
   };
+
+  function isEarlierReportOfSameAgent(candidate) {
+    return (
+      candidate?.agentId === report.value?.agentId &&
+      new Date(candidate.timestamp) < new Date(report.value?.timestamp)
+    );
+  }
 
   watch(compareToId, (id) => {
     loadBaseline(id);
@@ -587,21 +612,8 @@
       const checks = Array.isArray(checksData) ? checksData : [];
       qualityCheckMap.value = buildQualityCheckMap(checks);
 
-      // Load earlier reports of the same agent for the comparison picker
-      if (report.value?.agentId) {
-        try {
-          const reportsList = await fetchAllAgentReports(report.value.agentId);
-          const currentTimestamp = new Date(report.value.timestamp).getTime();
-          olderReports.value = reportsList
-            .filter(
-              (item) =>
-                item.id !== report.value.id && new Date(item.timestamp).getTime() < currentTimestamp
-            )
-            .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-        } catch (err) {
-          console.error('Failed to load earlier reports for comparison:', err);
-        }
-      }
+      // Load the first page of earlier reports; the server filters and sorts them
+      await loadOlderReports();
 
       // Scroll to the specific check if hash is present
       await scrollToCheck();

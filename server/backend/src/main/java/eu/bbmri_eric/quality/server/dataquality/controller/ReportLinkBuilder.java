@@ -6,6 +6,7 @@ import eu.bbmri_eric.quality.server.common.LinkBuilder;
 import eu.bbmri_eric.quality.server.common.dto.FilterDTO;
 import eu.bbmri_eric.quality.server.common.dto.PageResponse;
 import eu.bbmri_eric.quality.server.dataquality.dto.ReportDTO;
+import eu.bbmri_eric.quality.server.dataquality.dto.ReportFilterDTO;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.springframework.hateoas.CollectionModel;
@@ -53,7 +54,7 @@ final class ReportLinkBuilder {
   }
 
   public PagedModel<EntityModel<ReportDTO>> toPagedModelForAgent(
-      PageResponse<ReportDTO> pageResponse, String agentId, FilterDTO filter) {
+      PageResponse<ReportDTO> pageResponse, String agentId, ReportFilterDTO filter) {
     List<EntityModel<ReportDTO>> reportModels =
         pageResponse.getContent().stream().map(this::toModel).collect(Collectors.toList());
 
