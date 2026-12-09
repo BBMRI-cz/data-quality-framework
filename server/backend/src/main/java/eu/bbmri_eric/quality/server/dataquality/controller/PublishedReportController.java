@@ -121,9 +121,10 @@ class PublishedReportController {
   }
 
   private static double quality(Iterable<MediaType> accepted, Representation representation) {
+    int specificity = specificity(accepted, representation);
     double quality = -1;
     for (MediaType type : accepted) {
-      if (type.includes(representation.mediaType)) {
+      if (type.includes(representation.mediaType) && specificity(type) == specificity) {
         quality = Math.max(quality, type.getQualityValue());
       }
     }

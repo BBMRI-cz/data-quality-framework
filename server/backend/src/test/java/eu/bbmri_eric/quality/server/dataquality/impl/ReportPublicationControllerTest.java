@@ -507,6 +507,29 @@ class ReportPublicationControllerTest {
 
   @Test
   @WithUserDetails("admin")
+  void publicView_shouldTakeQualityFromTheMostSpecificMatchingMediaRange() throws Exception {
+    Report report = seedReportWithResult();
+    publishAndGetSha256(report);
+
+    mockMvc
+        .perform(get(API_V1_PUBLISHED_REPORTS_ID, report.getId()).accept("text/turtle;q=0, */*"))
+        .andExpect(status().isOk())
+        .andExpect(
+            header()
+                .string(HttpHeaders.CONTENT_TYPE, Matchers.not(Matchers.startsWith(TEXT_TURTLE))));
+
+    mockMvc
+        .perform(get(API_V1_PUBLISHED_REPORTS_ID, report.getId()).accept("text/turtle;q=0"))
+        .andExpect(status().isNotAcceptable());
+
+    mockMvc
+        .perform(get(API_V1_PUBLISHED_REPORTS_ID, report.getId()).accept("text/*;q=0.1, text/html"))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/html;charset=UTF-8"));
+  }
+
+  @Test
+  @WithUserDetails("admin")
   void publicView_shouldReturnNotAcceptableForAcceptWithOnlyZeroQualityEntries() throws Exception {
     Report report = seedReportWithResult();
     storedTurtleOrPublish(report);
