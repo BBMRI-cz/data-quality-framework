@@ -19,7 +19,6 @@ import eu.bbmri_eric.quality.server.user.domain.User;
 import eu.bbmri_eric.quality.server.user.impl.UserRepository;
 import eu.bbmri_eric.quality.server.util.IntegrationTest;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -1044,15 +1043,12 @@ class ReportControllerTest {
 
   @Test
   @WithUserDetails("admin")
-  void create_shouldApplyRetentionPolicyAndRemoveMiddleReports() throws Exception {
+  void create_shouldKeepAllPreviousReports() throws Exception {
     seedReportCountForAgent(testAgent, 5);
 
-    Agent agent = agentRepository.findById(testAgentId).get();
-    List<Report> reportsBefore =
-        agent.getReports().stream().sorted(Comparator.comparing(Report::getTimestamp)).toList();
-    assertEquals(5, reportsBefore.size());
-    String oldestReportId = reportsBefore.get(0).getId();
-    String secondOldestReportId = reportsBefore.get(1).getId();
+    Agent agent = agentRepository.findById(testAgentId).orElseThrow();
+    List<String> seededReportIds = agent.getReports().stream().map(Report::getId).toList();
+    assertEquals(5, seededReportIds.size());
 
     List<QualityCheckResultDTO> results = List.of(new QualityCheckResultDTO("hash1", 0.95));
     ReportCreateRequest createRequest = new ReportCreateRequest(results);
@@ -1063,14 +1059,10 @@ class ReportControllerTest {
                 .content(objectMapper.writeValueAsString(createRequest)))
         .andExpect(status().isCreated());
 
-    agent = agentRepository.findById(testAgentId).get();
-    List<Report> reportsAfter =
-        agent.getReports().stream().sorted(Comparator.comparing(Report::getTimestamp)).toList();
-    assertEquals(5, reportsAfter.size());
-    assertEquals(oldestReportId, reportsAfter.get(0).getId());
-    assertTrue(
-        reportsAfter.stream().noneMatch(r -> r.getId().equals(secondOldestReportId)),
-        "Second oldest report should have been deleted by retention policy");
+    agent = agentRepository.findById(testAgentId).orElseThrow();
+    List<String> reportIds = agent.getReports().stream().map(Report::getId).toList();
+    assertEquals(6, reportIds.size());
+    assertTrue(reportIds.containsAll(seededReportIds));
   }
 
   @Test

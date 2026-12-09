@@ -4,7 +4,6 @@ import { authStore } from '@/stores/authStore.js';
 import Dashboard from '@/views/Dashboard.vue';
 import Reports from '@/views/Reports.vue';
 import ReportDetailPage from '@/views/ReportDetailPage.vue';
-import Settings from '@/views/Settings.vue';
 import Profile from '@/views/Profile.vue';
 import AgentsView from '@/views/AgentsView.vue';
 import AgentReportView from '@/views/AgentReportView.vue';
@@ -150,12 +149,6 @@ const routes = [
     name: 'UserDetail',
     component: UserDetailView,
     meta: { requiresAuth: true, requiresAdmin: true, title: 'User Detail' },
-  },
-  {
-    path: '/settings',
-    name: 'Settings',
-    component: Settings,
-    meta: { requiresAuth: true, requiresAdmin: true, title: 'Settings' },
   },
   {
     path: '/oidc-settings',

@@ -22,7 +22,6 @@ import eu.bbmri_eric.quality.server.dataquality.dto.QualityCheckResultDTO;
 import eu.bbmri_eric.quality.server.dataquality.dto.ReportCreateRequest;
 import eu.bbmri_eric.quality.server.dataquality.dto.ReportDTO;
 import eu.bbmri_eric.quality.server.dataquality.event.ReportSubmittedEvent;
-import eu.bbmri_eric.quality.server.setting.SettingService;
 import eu.bbmri_eric.quality.server.user.AuthenticationContextService;
 import eu.bbmri_eric.quality.server.user.UserRole;
 import eu.bbmri_eric.quality.server.user.dto.UserDTO;
@@ -54,7 +53,6 @@ class ReportServiceImplTest {
   @Mock private AuthenticationContextService authenticationContextService;
   @Mock private ApplicationEventPublisher eventPublisher;
   @Mock private ModelMapper modelMapper;
-  @Mock private SettingService settingService;
 
   private ReportServiceImpl reportService;
 
@@ -69,13 +67,12 @@ class ReportServiceImplTest {
             qualityCheckRepository,
             authenticationContextService,
             eventPublisher,
-            modelMapper,
-            settingService);
+            modelMapper);
   }
 
   @Test
-  @DisplayName("create_withUnknownCheckHashAndUnsetRetention_registersCheckAndPublishesEvent")
-  void create_withUnknownCheckHashAndUnsetRetention_registersCheckAndPublishesEvent() {
+  @DisplayName("create_withUnknownCheckHash_registersCheckAndPublishesEvent")
+  void create_withUnknownCheckHash_registersCheckAndPublishesEvent() {
     when(authenticationContextService.getCurrentUser())
         .thenReturn(agentUser(AGENT_ID, Set.of(UserRole.ADMIN)));
     ReportCreateRequest request =
@@ -85,7 +82,6 @@ class ReportServiceImplTest {
         .thenAnswer(invocation -> invocation.getArgument(0));
     Agent agent = new Agent(AGENT_ID);
     when(agentRepository.findById(AGENT_ID)).thenReturn(Optional.of(agent));
-    when(settingService.getSettings()).thenReturn(null);
     ReportDTO mapped = new ReportDTO();
     when(modelMapper.map(any(Report.class), eq(ReportDTO.class))).thenReturn(mapped);
 
@@ -120,7 +116,6 @@ class ReportServiceImplTest {
         .thenAnswer(invocation -> invocation.getArgument(0));
     Agent agent = new Agent(AGENT_ID);
     when(agentRepository.findById(AGENT_ID)).thenReturn(Optional.of(agent));
-    when(settingService.getSettings()).thenReturn(null);
     when(modelMapper.map(any(Report.class), eq(ReportDTO.class))).thenReturn(new ReportDTO());
 
     reportService.create(AGENT_ID, request);
@@ -142,7 +137,6 @@ class ReportServiceImplTest {
         new ReportCreateRequest(List.of(new QualityCheckResultDTO("hash-1", "known", 1.0)));
     Agent agent = new Agent(AGENT_ID);
     when(agentRepository.findById(AGENT_ID)).thenReturn(Optional.of(agent));
-    when(settingService.getSettings()).thenReturn(null);
     when(modelMapper.map(any(Report.class), eq(ReportDTO.class))).thenReturn(new ReportDTO());
 
     reportService.create(AGENT_ID, request);

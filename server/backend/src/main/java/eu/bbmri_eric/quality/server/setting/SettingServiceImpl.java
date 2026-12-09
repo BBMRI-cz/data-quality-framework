@@ -35,21 +35,9 @@ public class SettingServiceImpl implements SettingService {
   }
 
   @Override
-  public SettingDTO getSettings() {
-    Map<String, String> values = loadSettingsMap();
-    return modelMapper.map(values, SettingDTO.class);
-  }
-
-  @Override
   public OidcSettingsDTO getOidcSettings() {
     Map<String, String> values = loadSettingsMap();
     return modelMapper.map(values, OidcSettingsDTO.class);
-  }
-
-  @Override
-  public SettingDTO updateSettings(SettingDTO dto) {
-    updateSettingsFromDto(dto);
-    return dto;
   }
 
   @Override
