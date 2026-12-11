@@ -73,6 +73,7 @@ export default defineConfig({
                             items: [
                                 {text: 'Configuration', link: '/user/server/configuration'},
                                 {text: 'Manifests', link: '/user/server/manifests'},
+                                {text: 'Publishing Reports', link: '/user/server/publishing-reports'},
                                 {text: 'OIDC Configuration', link: '/user/oidc-configuration'},
                             ]
                         },

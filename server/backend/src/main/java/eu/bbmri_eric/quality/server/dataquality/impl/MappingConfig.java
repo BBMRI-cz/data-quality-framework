@@ -66,6 +66,7 @@ public class MappingConfig {
         new PropertyMap<Report, ReportDTO>() {
           @Override
           protected void configure() {
+            skip(destination.getPublication());
             map(source.getId(), destination.getId());
             map(source.getTimestamp(), destination.getTimestamp());
             map(source.getAgentId(), destination.getAgentId());
