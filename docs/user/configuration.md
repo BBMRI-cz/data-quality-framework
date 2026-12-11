@@ -70,6 +70,7 @@ The following are standard environment variables recognized by the Data Quality 
 | `OTEL_EXPORTER_OTLP_AUTHORIZATION`    | Optional Authorization header value (for example `Bearer <token>`) sent with OTLP metrics requests. | (Not set)                                       |
 | `APP_BASE_PATH`                       | URL path prefix when the agent is served behind a reverse proxy under a sub-path, e.g. `/data-quality-agent`. The proxy must strip the prefix before forwarding. | (Empty, served at `/`) |
 | `APP_MCP_ENABLED`                     | Enables the MCP server at `/mcp` (`true`/`false`).                                                  | `false`                                         |
+| `APP_ADMIN_PASSWORD`                  | Password for the `admin` user, applied on every start. A password changed in the UI is replaced on the next restart while this is set. | (Not set, default `adminpass`)      |
 You can also define additional labels with `MANAGEMENT_METRICS_TAGS_<LABEL_NAME>`.
 
 ### Running Behind a Reverse Proxy Under a Path {#base-path}
