@@ -15,7 +15,7 @@
 
         <!-- Right: Patient Count -->
         <div class="check-metrics">
-          <span class="metric-value">{{ formattedPatientCount }}/{{ formattedPercentage }}</span>
+          <span class="metric-value">{{ formattedPatientCount }} | {{ formattedPercentage }}</span>
         </div>
 
         <!-- Status Badge -->
@@ -65,7 +65,7 @@
                 </div>
               </div>
               <span class="site-item-result"
-                >{{ siteResult.formattedCount }}/{{ siteResult.formattedPercentage }}</span
+                >{{ siteResult.formattedCount }} | {{ siteResult.formattedPercentage }}</span
               >
             </div>
           </div>
