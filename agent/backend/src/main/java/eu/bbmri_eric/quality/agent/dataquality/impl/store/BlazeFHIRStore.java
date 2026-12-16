@@ -340,6 +340,9 @@ class BlazeFHIRStore implements FHIRServer {
       log.debug("Fetching everything for patient {} from FHIR server", patientId);
       ResponseEntity<String> response = restTemplate.getForEntity(url, String.class);
       return new JSONObject(response.getBody());
+    } catch (HttpClientErrorException.NotFound e) {
+      log.debug("Patient {} not found on FHIR server", patientId);
+      return null;
     } catch (HttpClientErrorException e) {
       log.warn(
           "Failed to fetch everything for patient {} from FHIR server: {}",

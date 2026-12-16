@@ -44,6 +44,16 @@ async function openLoadedModal(patientId = '89') {
   return wrapper;
 }
 
+function deferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
 function findButtonByText(text) {
   return Array.from(document.body.querySelectorAll('button')).find((button) =>
     button.textContent.trim().startsWith(text)
@@ -131,6 +141,57 @@ describe('PatientModal', () => {
     expect(wrapper.text()).toContain('Year of birth');
     expect(modalSpy.show).toHaveBeenCalledTimes(2);
     expect(modalSpy.hide).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a stale response resolved after the same patient is reopened', async () => {
+    const first = deferred();
+    const second = deferred();
+    patientService.get.mockImplementationOnce(() => first.promise);
+    patientService.get.mockImplementationOnce(() => second.promise);
+    const wrapper = mountModal('89');
+    await wrapper.vm.open();
+    await flushPromises();
+
+    wrapper.vm.close();
+    await wrapper.vm.open();
+    await flushPromises();
+    expect(patientService.get).toHaveBeenCalledTimes(2);
+
+    first.resolve(OMOP_PERSON);
+    await flushPromises();
+    expect(wrapper.text()).toContain('Loading patient data');
+    expect(wrapper.text()).not.toContain('Year of birth');
+    expect(wrapper.find('pre').exists()).toBe(false);
+
+    second.resolve(OMOP_PERSON);
+    await flushPromises();
+    expect(wrapper.text()).toContain('Year of birth');
+    expect(wrapper.text()).not.toContain('Could not load patient data');
+  });
+
+  it('ignores a stale error rejected after the same patient is reopened', async () => {
+    const first = deferred();
+    const second = deferred();
+    patientService.get.mockImplementationOnce(() => first.promise);
+    patientService.get.mockImplementationOnce(() => second.promise);
+    const wrapper = mountModal('89');
+    await wrapper.vm.open();
+    await flushPromises();
+
+    wrapper.vm.close();
+    await wrapper.vm.open();
+    await flushPromises();
+    expect(patientService.get).toHaveBeenCalledTimes(2);
+
+    first.reject({ response: { status: 500 } });
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('Could not load patient data');
+    expect(wrapper.text()).toContain('Loading patient data');
+
+    second.resolve(OMOP_PERSON);
+    await flushPromises();
+    expect(wrapper.text()).toContain('Year of birth');
+    expect(wrapper.text()).not.toContain('Could not load patient data');
   });
 
   it('shows pretty-printed JSON in the Raw JSON tab and copies it', async () => {

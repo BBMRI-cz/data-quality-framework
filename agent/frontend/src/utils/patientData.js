@@ -60,9 +60,11 @@ export function detectRecordKind(data) {
   if (typeof data.resourceType === 'string') {
     return 'fhir-resource';
   }
-  const isFlat = Object.values(data).every(
-    (value) => value === null || ['string', 'number', 'boolean'].includes(typeof value)
-  );
+  const isFlat =
+    'person_id' in data &&
+    Object.values(data).every(
+      (value) => value === null || ['string', 'number', 'boolean'].includes(typeof value)
+    );
   return isFlat ? 'flat' : 'json';
 }
 

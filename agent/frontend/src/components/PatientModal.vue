@@ -106,7 +106,7 @@
   const loading = ref(false);
   const error = ref(null);
   const activeTab = ref('overview');
-  let requestedId = null;
+  let requestToken = 0;
 
   const kind = computed(() => (data.value === null ? null : detectRecordKind(data.value)));
   const kindBadge = computed(
@@ -129,23 +129,23 @@
   });
 
   async function load(id) {
-    requestedId = id;
+    const token = ++requestToken;
     data.value = null;
     error.value = null;
     loading.value = true;
     try {
       const result = await patientService.get(id, { skipNotFoundPage: true });
-      if (requestedId !== id) {
+      if (token !== requestToken) {
         return;
       }
       data.value = result;
     } catch (err) {
-      if (requestedId !== id) {
+      if (token !== requestToken) {
         return;
       }
       error.value = err;
     } finally {
-      if (requestedId === id) {
+      if (token === requestToken) {
         loading.value = false;
       }
     }
@@ -161,7 +161,7 @@
   }
 
   function _close() {
-    requestedId = null;
+    requestToken++;
     loading.value = false;
     data.value = null;
     error.value = null;

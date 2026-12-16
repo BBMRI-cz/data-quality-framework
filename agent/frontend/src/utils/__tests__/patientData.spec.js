@@ -17,6 +17,8 @@ describe('detectRecordKind', () => {
     expect(detectRecordKind(FHIR_BUNDLE)).toBe('fhir-bundle');
     expect(detectRecordKind({ resourceType: 'Patient', id: 'x' })).toBe('fhir-resource');
     expect(detectRecordKind({ a: 1, b: { c: 2 } })).toBe('json');
+    expect(detectRecordKind({ status: 'ok', count: 1 })).toBe('json');
+    expect(detectRecordKind({ person_id: 1, nested: {} })).toBe('json');
     expect(detectRecordKind([1, 2, 3])).toBe('json');
     expect(detectRecordKind(null)).toBe('json');
   });
