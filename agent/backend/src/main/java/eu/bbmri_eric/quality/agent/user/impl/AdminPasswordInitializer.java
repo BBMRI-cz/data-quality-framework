@@ -6,16 +6,18 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
+import org.springframework.beans.factory.SmartInitializingSingleton;
+import org.springframework.core.env.Environment;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Sets the admin password from {@code app.admin.password} on startup. */
+/**
+ * Sets the admin password from {@code app.admin.password} on startup, before the web server accepts
+ * requests.
+ */
 @Component
-class AdminPasswordInitializer implements ApplicationRunner {
+class AdminPasswordInitializer implements SmartInitializingSingleton {
 
   private static final Logger log = LoggerFactory.getLogger(AdminPasswordInitializer.class);
   private static final String ADMIN_USERNAME = "admin";
@@ -27,17 +29,15 @@ class AdminPasswordInitializer implements ApplicationRunner {
   private final String adminPassword;
 
   AdminPasswordInitializer(
-      UserRepository userRepository,
-      PasswordEncoder passwordEncoder,
-      @Value("${app.admin.password:}") String adminPassword) {
+      UserRepository userRepository, PasswordEncoder passwordEncoder, Environment environment) {
     this.userRepository = userRepository;
     this.passwordEncoder = passwordEncoder;
-    this.adminPassword = adminPassword;
+    this.adminPassword = environment.getProperty("app.admin.password", "");
   }
 
   @Override
   @Transactional
-  public void run(ApplicationArguments args) {
+  public void afterSingletonsInstantiated() {
     if (adminPassword == null || adminPassword.isBlank()) {
       return;
     }
