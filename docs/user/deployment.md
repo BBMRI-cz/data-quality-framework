@@ -155,6 +155,8 @@ Default login credentials:
 - **Username**: `admin`
 - **Password**: `adminpass`
 
+To set the admin password at deployment, set `APP_ADMIN_PASSWORD`.
+
 ::: tip SSH Tunnel for Remote Deployments
 If you're deploying on a remote Linux VM, you can access the web interface using an SSH tunnel:
 
