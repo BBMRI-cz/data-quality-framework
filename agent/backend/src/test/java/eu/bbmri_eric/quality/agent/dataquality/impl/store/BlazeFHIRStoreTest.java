@@ -410,6 +410,33 @@ class BlazeFHIRStoreTest {
   }
 
   @Test
+  void getPatientEverything_whenUpstreamReturns404_shouldReturnNull() throws Exception {
+    initialize();
+    responder = req -> new StubResponse(404, "application/json", "{}");
+
+    assertNull(store.getPatientEverything("p1"));
+    assertNull(store.getEntity("Patient", "p1"));
+  }
+
+  @Test
+  void getPatientEverything_whenUpstreamReturnsOtherClientError_shouldThrow() {
+    initialize();
+    responder = req -> new StubResponse(403, "application/json", "{}");
+
+    RuntimeException error =
+        assertThrows(RuntimeException.class, () -> store.getPatientEverything("p1"));
+    assertTrue(error.getMessage().contains("HTTP error: 403"));
+  }
+
+  @Test
+  void getPatientEverything_whenUpstreamReturnsServerError_shouldPropagate() {
+    initialize();
+    responder = req -> new StubResponse(500, "application/json", "boom");
+
+    assertThrows(RuntimeException.class, () -> store.getPatientEverything("p1"));
+  }
+
+  @Test
   void createLibrary_shouldEmbedBase64CqlUnderUrnUuidUrl() {
     JSONObject library = store.createLibrary("lib-42", "Y3FsIGRhdGE=");
 
