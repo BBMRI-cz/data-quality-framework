@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 import eu.bbmri_eric.quality.server.common.EntityNotFoundException;
 import eu.bbmri_eric.quality.server.common.dto.FilterDTO;
 import eu.bbmri_eric.quality.server.common.dto.PageResponse;
+import eu.bbmri_eric.quality.server.dataquality.ReportPublicationService;
 import eu.bbmri_eric.quality.server.dataquality.domain.Agent;
 import eu.bbmri_eric.quality.server.dataquality.domain.QualityCheck;
 import eu.bbmri_eric.quality.server.dataquality.domain.QualityCheckVersion;
@@ -53,6 +54,7 @@ class ReportServiceImplTest {
   @Mock private AuthenticationContextService authenticationContextService;
   @Mock private ApplicationEventPublisher eventPublisher;
   @Mock private ModelMapper modelMapper;
+  @Mock private ReportPublicationService reportPublicationService;
 
   private ReportServiceImpl reportService;
 
@@ -67,7 +69,8 @@ class ReportServiceImplTest {
             qualityCheckRepository,
             authenticationContextService,
             eventPublisher,
-            modelMapper);
+            modelMapper,
+            reportPublicationService);
   }
 
   @Test

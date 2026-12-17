@@ -3,6 +3,7 @@ package eu.bbmri_eric.quality.server.dataquality.impl;
 import eu.bbmri_eric.quality.server.common.EntityNotFoundException;
 import eu.bbmri_eric.quality.server.common.dto.FilterDTO;
 import eu.bbmri_eric.quality.server.common.dto.PageResponse;
+import eu.bbmri_eric.quality.server.dataquality.ReportPublicationService;
 import eu.bbmri_eric.quality.server.dataquality.ReportService;
 import eu.bbmri_eric.quality.server.dataquality.domain.Agent;
 import eu.bbmri_eric.quality.server.dataquality.domain.QualityCheck;
@@ -13,11 +14,13 @@ import eu.bbmri_eric.quality.server.dataquality.dto.PrivacyMetadataDTO;
 import eu.bbmri_eric.quality.server.dataquality.dto.QualityCheckResultDTO;
 import eu.bbmri_eric.quality.server.dataquality.dto.ReportCreateRequest;
 import eu.bbmri_eric.quality.server.dataquality.dto.ReportDTO;
+import eu.bbmri_eric.quality.server.dataquality.dto.ReportPublicationDTO;
 import eu.bbmri_eric.quality.server.dataquality.event.ReportSubmittedEvent;
 import eu.bbmri_eric.quality.server.user.AuthenticationContextService;
 import eu.bbmri_eric.quality.server.user.UserRole;
 import eu.bbmri_eric.quality.server.user.dto.UserDTO;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.NonNull;
 import org.modelmapper.ModelMapper;
@@ -39,6 +42,7 @@ class ReportServiceImpl implements ReportService {
   private final AuthenticationContextService authenticationContextService;
   private final ApplicationEventPublisher eventPublisher;
   private final ModelMapper modelMapper;
+  private final ReportPublicationService reportPublicationService;
 
   public ReportServiceImpl(
       AgentRepository agentRepository,
@@ -46,13 +50,15 @@ class ReportServiceImpl implements ReportService {
       QualityCheckRepository qualityCheckRepository,
       AuthenticationContextService authenticationContextService,
       ApplicationEventPublisher eventPublisher,
-      ModelMapper modelMapper) {
+      ModelMapper modelMapper,
+      ReportPublicationService reportPublicationService) {
     this.agentRepository = agentRepository;
     this.reportRepository = reportRepository;
     this.qualityCheckRepository = qualityCheckRepository;
     this.authenticationContextService = authenticationContextService;
     this.eventPublisher = eventPublisher;
     this.modelMapper = modelMapper;
+    this.reportPublicationService = reportPublicationService;
   }
 
   @Override
@@ -159,19 +165,20 @@ class ReportServiceImpl implements ReportService {
             .findById(id)
             .orElseThrow(
                 () -> new EntityNotFoundException("Report with ID %s not found".formatted(id)));
-    return convertToDTO(report);
+    ReportDTO dto = convertToDTO(report);
+    attachPublications(List.of(dto));
+    return dto;
   }
 
   @Override
   @Transactional(readOnly = true)
   public List<ReportDTO> findByAgentId(String agentId) {
-    return agentRepository
-        .findById(agentId)
-        .orElseThrow(() -> new EntityNotFoundException(agentId))
-        .getReports()
-        .stream()
-        .map(this::convertToDTO)
-        .toList();
+    List<Report> reports =
+        agentRepository
+            .findById(agentId)
+            .orElseThrow(() -> new EntityNotFoundException(agentId))
+            .getReports();
+    return convertToDTOs(reports);
   }
 
   @Override
@@ -192,14 +199,14 @@ class ReportServiceImpl implements ReportService {
         PageRequest.of(normalizedFilter.getPage(), normalizedFilter.getSize(), sort);
     Page<Report> page = reportRepository.findByAgentId(agentId, pageRequest);
 
-    List<ReportDTO> content = page.getContent().stream().map(this::convertToDTO).toList();
+    List<ReportDTO> content = convertToDTOs(page.getContent());
     return new PageResponse<>(content, page.getNumber(), page.getSize(), page.getTotalElements());
   }
 
   @Override
   @Transactional(readOnly = true)
   public List<ReportDTO> findAll() {
-    return reportRepository.findAll().stream().map(this::convertToDTO).toList();
+    return convertToDTOs(reportRepository.findAll());
   }
 
   @Override
@@ -216,7 +223,7 @@ class ReportServiceImpl implements ReportService {
         PageRequest.of(normalizedFilter.getPage(), normalizedFilter.getSize(), sort);
     Page<Report> page = reportRepository.findAll(pageRequest);
 
-    List<ReportDTO> content = page.getContent().stream().map(this::convertToDTO).toList();
+    List<ReportDTO> content = convertToDTOs(page.getContent());
     return new PageResponse<>(content, page.getNumber(), page.getSize(), page.getTotalElements());
   }
 
@@ -228,6 +235,27 @@ class ReportServiceImpl implements ReportService {
 
   private ReportDTO convertToDTO(Report report) {
     return modelMapper.map(report, ReportDTO.class);
+  }
+
+  private List<ReportDTO> convertToDTOs(List<Report> reports) {
+    List<ReportDTO> dtos = reports.stream().map(this::convertToDTO).toList();
+    attachPublications(dtos);
+    return dtos;
+  }
+
+  private void attachPublications(List<ReportDTO> reports) {
+    List<String> reportIds =
+        reports.stream().map(ReportDTO::getId).filter(Objects::nonNull).toList();
+    if (reportIds.isEmpty()) {
+      return;
+    }
+    Map<String, ReportPublicationDTO> publications =
+        reportPublicationService.findPublications(reportIds);
+    for (ReportDTO dto : reports) {
+      if (dto.getId() != null) {
+        dto.setPublication(publications.get(dto.getId()));
+      }
+    }
   }
 
   private FilterDTO normalizeFilter(FilterDTO filter) {

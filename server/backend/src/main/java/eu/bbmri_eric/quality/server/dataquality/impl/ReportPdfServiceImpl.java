@@ -7,6 +7,7 @@ import eu.bbmri_eric.quality.server.dataquality.domain.Agent;
 import eu.bbmri_eric.quality.server.dataquality.domain.QualityCheck;
 import eu.bbmri_eric.quality.server.dataquality.domain.QualityCheckResult;
 import eu.bbmri_eric.quality.server.dataquality.domain.Report;
+import eu.bbmri_eric.quality.server.dataquality.dto.ReportPublicationDTO;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -53,6 +54,23 @@ class ReportPdfServiceImpl implements ReportPdfService {
 
   @Override
   public byte[] generateReportSummary(String reportId) {
+    String html = renderReportSummaryHtml(reportId, null);
+
+    try (ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
+      PdfRendererBuilder builder = new PdfRendererBuilder();
+      builder.withHtmlContent(html, null);
+      builder.useFastMode();
+      builder.toStream(outputStream);
+      builder.run();
+      return outputStream.toByteArray();
+    } catch (Exception e) {
+      logger.error("Failed to generate PDF for report {}", reportId, e);
+      throw new RuntimeException("PDF generation failed", e);
+    }
+  }
+
+  @Override
+  public String renderReportSummaryHtml(String reportId, ReportPublicationDTO publication) {
     Report report =
         reportRepository
             .findById(reportId)
@@ -85,19 +103,15 @@ class ReportPdfServiceImpl implements ReportPdfService {
     context.setVariable("logoBase64", loadLogoPng());
     context.setVariable("results", results);
 
-    String html = templateEngine.process("report-summary", context);
-
-    try (ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
-      PdfRendererBuilder builder = new PdfRendererBuilder();
-      builder.withHtmlContent(html, null);
-      builder.useFastMode();
-      builder.toStream(outputStream);
-      builder.run();
-      return outputStream.toByteArray();
-    } catch (Exception e) {
-      logger.error("Failed to generate PDF for report {}", reportId, e);
-      throw new RuntimeException("PDF generation failed", e);
+    if (publication != null) {
+      String publishedAt = formatTimestamp(publication.getPublishedAt());
+      context.setVariable("publication", publication);
+      context.setVariable("publishedAt", publishedAt);
+      context.setVariable("turtleUrl", publication.getUrl() + "?format=ttl");
+      context.setVariable("jsonLdUrl", publication.getUrl() + "?format=jsonld");
     }
+
+    return templateEngine.process("report-summary", context);
   }
 
   private String formatTimestamp(Instant instant) {

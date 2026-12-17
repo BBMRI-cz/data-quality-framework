@@ -3,6 +3,10 @@
 <head>
     <meta charset="UTF-8"/>
     <title>Report Summary</title>
+    <th:block th:if="${publication != null}">
+        <link rel="alternate" type="text/turtle" th:href="${turtleUrl}"/>
+        <link rel="alternate" type="application/ld+json" th:href="${jsonLdUrl}"/>
+    </th:block>
     <style>
         @page {
             size: A4;
@@ -78,6 +82,25 @@
             font-size: 10px;
             color: #4b5563;
             font-weight: 500;
+        }
+        .publication-note {
+            font-size: 9px;
+            color: #4b5563;
+            margin: -12px 0 24px;
+            padding: 10px 16px;
+            background: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            line-height: 1.5;
+        }
+        .publication-note a {
+            color: #097dc5;
+            text-decoration: none;
+            font-weight: 600;
+        }
+        .publication-hash {
+            font-family: monospace;
+            font-size: 8px;
         }
         .summary-section {
             margin-bottom: 28px;
@@ -254,8 +277,8 @@
                     <div class="meta-value" th:text="${reportTimestamp}">Date</div>
                 </td>
                 <td>
-                    <div class="meta-label">PDF Generated</div>
-                    <div class="meta-value" th:text="${generatedAt}">Date</div>
+                    <div class="meta-label" th:text="${publication != null} ? 'Published' : 'PDF Generated'">PDF Generated</div>
+                    <div class="meta-value" th:text="${publication != null} ? ${publishedAt} : ${generatedAt}">Date</div>
                 </td>
                 <td>
                     <div class="meta-label">Patients</div>
@@ -267,6 +290,14 @@
                 </td>
             </tr>
         </table>
+    </div>
+
+    <div class="publication-note" th:if="${publication != null}">
+        This report is published in immutable form.
+        <a th:href="${publication.url}">Published snapshot</a> &middot;
+        <a th:href="${turtleUrl}">Turtle</a> &middot;
+        <a th:href="${jsonLdUrl}">JSON-LD</a>
+        <div class="publication-hash">SHA-256: <span th:text="${publication.sha256}">sha256</span></div>
     </div>
 
     <div class="summary-section">

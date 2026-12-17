@@ -30,11 +30,9 @@ import org.apache.jena.vocabulary.RDFS;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 /**
  * Service implementation for exporting reports in the W3C Data Quality Vocabulary (DQV).
@@ -93,19 +91,19 @@ class ReportDqvServiceImpl implements ReportDqvService {
   private final ReportRepository reportRepository;
   private final AgentRepository agentRepository;
   private final ObjectProvider<BuildProperties> buildPropertiesProvider;
-  private final String configuredBaseIri;
+  private final DqvBaseIri dqvBaseIri;
   private final ReportProvenanceRdf reportProvenanceRdf;
 
   public ReportDqvServiceImpl(
       ReportRepository reportRepository,
       AgentRepository agentRepository,
       ObjectProvider<BuildProperties> buildPropertiesProvider,
-      @Value("${app.dqv.base-iri:}") String configuredBaseIri,
+      DqvBaseIri dqvBaseIri,
       ReportProvenanceRdf reportProvenanceRdf) {
     this.reportRepository = reportRepository;
     this.agentRepository = agentRepository;
     this.buildPropertiesProvider = buildPropertiesProvider;
-    this.configuredBaseIri = configuredBaseIri;
+    this.dqvBaseIri = dqvBaseIri;
     this.reportProvenanceRdf = reportProvenanceRdf;
   }
 
@@ -119,7 +117,7 @@ class ReportDqvServiceImpl implements ReportDqvService {
                 () ->
                     new EntityNotFoundException("Report with ID %s not found".formatted(reportId)));
     Agent agent = agentRepository.findById(report.getAgentId()).orElse(null);
-    String base = resolveBaseIri();
+    String base = dqvBaseIri.resolve();
     Instant exportedAt = Instant.now();
     logger.debug("Exporting report {} as DQV (base IRI: {})", reportId, base);
 
@@ -137,16 +135,6 @@ class ReportDqvServiceImpl implements ReportDqvService {
     addAnnotations(model, base, report, results, exportedAt, exportId);
     reportProvenanceRdf.addProvenance(model.getResource(reportIri(base, report)), report);
     return RDFWriter.source(model).lang(Lang.TURTLE).base(base).asString();
-  }
-
-  private String resolveBaseIri() {
-    if (notBlank(configuredBaseIri)) {
-      return configuredBaseIri.endsWith("/") ? configuredBaseIri : configuredBaseIri + "/";
-    }
-    return ServletUriComponentsBuilder.fromCurrentContextPath()
-        .path("/api/v1/")
-        .build()
-        .toUriString();
   }
 
   private void addServerSoftware(Model model, String base) {
