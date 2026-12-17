@@ -9,3 +9,4 @@ export { default as FormSelect } from './FormSelect.vue';
 export { default as FormTextarea } from './FormTextarea.vue';
 export { default as FormRow } from './FormRow.vue';
 export { default as FormAlert } from './FormAlert.vue';
+export { default as FormSwitch } from './FormSwitch.vue';

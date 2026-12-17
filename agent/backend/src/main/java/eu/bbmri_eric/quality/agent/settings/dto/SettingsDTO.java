@@ -78,6 +78,12 @@ public class SettingsDTO {
       example = "90")
   private Integer noiseRefreshPeriodDays;
 
+  @Schema(
+      description =
+          "Send reports to the registered central servers automatically, including the nightly report (default true)",
+      example = "true")
+  private Boolean automaticReporting;
+
   @Schema(description = "Noise mechanism (LAPLACE or GAUSSIAN)", example = "LAPLACE")
   private NoiseMechanism noiseMechanism;
 

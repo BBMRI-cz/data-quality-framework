@@ -24,7 +24,17 @@
       {{ item.status }}
     </template>
     <template #epsilonUsed="{ item }">
-      {{ calculateEpsilonUsed(item).toFixed(2) }}
+      <span
+        v-if="item.sendToServers === false"
+        class="text-muted"
+        title="Not shared: no privacy budget spent"
+      >
+        0.00
+      </span>
+      <template v-else>{{ calculateEpsilonUsed(item).toFixed(2) }}</template>
+    </template>
+    <template #shared="{ item }">
+      <span :title="sharingStatus(item).title || null">{{ sharingStatus(item).label }}</span>
     </template>
     <template #totalChecks="{ item }">
       {{ item.results?.length || 0 }}
@@ -36,6 +46,7 @@
   import { computed } from 'vue';
   import { useRouter } from 'vue-router';
   import BaseTable from '@/components/BaseTable.vue';
+  import { sharingStatus } from '@/utils/reportSharing.js';
 
   const router = useRouter();
 
@@ -86,6 +97,12 @@
       cellClass: getEpsilonCellClass,
     },
     {
+      key: 'shared',
+      label: 'Shared',
+      headerClass: 'center hide-sm',
+      cellClass: getSharedCellClass,
+    },
+    {
       key: 'totalChecks',
       label: 'Checks',
       headerClass: 'center hide-md',
@@ -128,8 +145,14 @@
   };
 
   const getEpsilonCellClass = (item) => {
+    if (item.sendToServers === false) return 'center hide-sm';
     const used = calculateEpsilonUsed(item);
     return used > 3.0 ? 'center hide-sm danger' : 'center hide-sm';
+  };
+
+  const getSharedCellClass = (item) => {
+    const tone = sharingStatus(item).tone;
+    return tone ? `center hide-sm ${tone}` : 'center hide-sm';
   };
 </script>
 

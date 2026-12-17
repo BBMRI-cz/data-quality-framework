@@ -306,6 +306,57 @@ class NoiseLedgerTest {
     assertThat(noiseLedgerRepository.findAll()).hasSize(1);
   }
 
+  @Test
+  void localOnlyReport_newCheck_publishesValueWithoutRecordingIt() {
+    QualityCheck check = persistCheck("query1");
+    Report report = reportWithResult(check.getId(), 100);
+    report.setSendToServers(false);
+
+    step.execute(report);
+
+    assertThat(report.getResults().getFirst().getObfuscatedValue()).isNotNull();
+    assertThat(noiseLedgerRepository.findAll()).isEmpty();
+    assertThat(epsilonSpentSoFar()).isZero();
+  }
+
+  @Test
+  void localOnlyReport_reusesPublishedValueAndSpendsNothing() {
+    QualityCheck check = persistCheck("query1");
+    Report shared = step.execute(reportWithResult(check.getId(), 100));
+    double released = shared.getResults().getFirst().getObfuscatedValue();
+    double spentBefore = epsilonSpentSoFar();
+
+    Report localOnly = reportWithResult(check.getId(), 120);
+    localOnly.setSendToServers(false);
+    step.execute(localOnly);
+
+    assertThat(localOnly.getResults().getFirst().getObfuscatedValue()).isEqualTo(released);
+    assertThat(noiseLedgerRepository.findAll()).hasSize(1);
+    assertThat(epsilonSpentSoFar()).isEqualTo(spentBefore);
+  }
+
+  @Test
+  void localOnlyReport_leavesPendingRefreshRequestForTheNextSharedReport() {
+    QualityCheck check = persistCheck("query1");
+    ReleaseKey key = ReleaseKey.forCheck("query1", check.getId());
+    step.execute(reportWithResult(check.getId(), 100));
+    noiseLedger.requestRefresh(key);
+    double spentBefore = epsilonSpentSoFar();
+
+    Report localOnly = reportWithResult(check.getId(), 120);
+    localOnly.setSendToServers(false);
+    step.execute(localOnly);
+
+    assertThat(noiseLedgerRepository.findAll()).hasSize(1); // the local-only draw is not recorded
+    assertThat(noiseLedger.hasRefreshRequest(key)).isTrue();
+    assertThat(epsilonSpentSoFar()).isEqualTo(spentBefore);
+
+    step.execute(reportWithResult(check.getId(), 120));
+
+    assertThat(noiseLedgerRepository.findAll()).hasSize(2); // the shared report consumes it
+    assertThat(noiseLedger.hasRefreshRequest(key)).isFalse();
+  }
+
   private QualityCheck persistCheck(String query) {
     return qualityCheckRepository.save(new QualityCheck("c1", "Check 1", query));
   }

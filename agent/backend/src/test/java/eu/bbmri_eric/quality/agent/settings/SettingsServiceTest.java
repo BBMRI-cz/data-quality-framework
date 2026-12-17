@@ -32,6 +32,7 @@ class SettingsServiceTest {
     settingsRepository.save(new Settings("delta", "1.0E-8"));
     settingsRepository.save(new Settings("minThreshold", "10"));
     settingsRepository.save(new Settings("noiseMechanism", "LAPLACE"));
+    settingsRepository.save(new Settings("automaticReporting", "true"));
   }
 
   private SettingsDTO createSettingsDTO(
@@ -255,6 +256,22 @@ class SettingsServiceTest {
             NoiseMechanism.LAPLACE);
 
     assertThrows(IllegalStateException.class, () -> settingsService.updateSettings(dto));
+  }
+
+  @Test
+  void getSettings_withMissingAutomaticReportingRow_defaultsToEnabled() {
+    settingsRepository.deleteById("automaticReporting");
+
+    assertEquals(Boolean.TRUE, settingsService.getSettings().getAutomaticReporting());
+  }
+
+  @Test
+  void updateSettings_shouldPersistAutomaticReporting() {
+    settingsService.updateSettings(SettingsDTO.builder().automaticReporting(false).build());
+
+    assertEquals(Boolean.FALSE, settingsService.getSettings().getAutomaticReporting());
+    assertEquals(
+        "false", settingsRepository.findById("automaticReporting").orElseThrow().getValue());
   }
 
   @Test

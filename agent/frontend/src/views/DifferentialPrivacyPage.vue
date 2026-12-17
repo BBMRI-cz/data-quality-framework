@@ -96,6 +96,14 @@
                 ]"
               />
 
+              <FormSwitch
+                id="automatic-reporting"
+                v-model="privacySettings.automaticReporting"
+                label="Send reports to central servers automatically"
+                icon="bi-cloud-upload"
+                help-text="When off, the agent generates no nightly report and sends nothing on its own; reports are created only when you click Generate Report, where you choose whether to send them."
+              />
+
               <div class="form-actions-wrapper">
                 <FormActions
                   :loading="isSaving"
@@ -125,7 +133,7 @@
   import { ref, reactive, onMounted } from 'vue';
   import { useSettingsStore } from '@/stores/settingsStore.js';
   import PageHeader from '@/components/PageHeader.vue';
-  import { FormField, FormActions, FormSelect } from '@/components/forms';
+  import { FormField, FormActions, FormSelect, FormSwitch } from '@/components/forms';
   import { notificationService } from '@/services/notificationService.js';
 
   const settingsStore = useSettingsStore();
@@ -137,6 +145,7 @@
     delta: '1e-8',
     minThreshold: 10,
     noiseRefreshPeriodDays: 90,
+    automaticReporting: true,
     noiseMechanism: 'LAPLACE',
   });
 
@@ -177,6 +186,7 @@
         delta: parsedDelta,
         minThreshold: privacySettings.minThreshold,
         noiseRefreshPeriodDays: refreshPeriodDays,
+        automaticReporting: privacySettings.automaticReporting,
         noiseMechanism: privacySettings.noiseMechanism,
       };
 
@@ -205,6 +215,7 @@
         privacySettings.delta = data.delta != null ? String(data.delta) : '1e-8';
         privacySettings.minThreshold = data.minThreshold ?? 50;
         privacySettings.noiseRefreshPeriodDays = data.noiseRefreshPeriodDays ?? 90;
+        privacySettings.automaticReporting = data.automaticReporting !== false;
         privacySettings.noiseMechanism = data.noiseMechanism ?? 'LAPLACE';
       }
       return true;

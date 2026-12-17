@@ -143,6 +143,19 @@ class SettingsEnvironmentOverriderTest {
   }
 
   @Test
+  void run_shouldOverrideAutomaticReporting_whenEnvironmentVariableExists() {
+    SettingsDTO initial = defaultSettingsDTO();
+    when(settingsService.getSettings()).thenReturn(initial);
+
+    testEnv.put("APP_SETTING_AUTOMATIC_REPORTING", "false");
+    overrider.run(args);
+
+    ArgumentCaptor<SettingsDTO> captor = ArgumentCaptor.forClass(SettingsDTO.class);
+    verify(settingsService).updateSettings(captor.capture());
+    assertEquals(Boolean.FALSE, captor.getValue().getAutomaticReporting());
+  }
+
+  @Test
   void run_shouldOverrideDiffPrivacySettings_whenEnvironmentVariableExists() {
     SettingsDTO initial = defaultSettingsDTO();
     when(settingsService.getSettings()).thenReturn(initial);

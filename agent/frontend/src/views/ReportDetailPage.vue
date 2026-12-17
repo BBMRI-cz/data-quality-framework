@@ -72,9 +72,16 @@
               number-class="text-primary"
             />
             <StatCard
-              :number="formatEpsilon(calculateEpsilonUsed())"
-              label="Privacy Budget Used"
+              :number="formatEpsilon(isLocalOnly() ? 0 : calculateEpsilonUsed())"
+              :label="isLocalOnly() ? 'Privacy Budget Used (not shared)' : 'Privacy Budget Used'"
               :number-class="isOverBudget() ? 'text-danger' : 'text-success'"
+            />
+            <StatCard
+              class="sharing-stat"
+              :number="sharing.label"
+              label="Central Servers"
+              :number-class="sharingNumberClass"
+              :help-text="sharing.title"
             />
           </div>
 
@@ -222,6 +229,7 @@
   import ActionButton from '@/components/ActionButton.vue';
   import FilterComponent from '@/components/FilterComponent.vue';
   import { useReportStore } from '@/stores/reportStore.js';
+  import { sharingStatus } from '@/utils/reportSharing.js';
   import {
     CHECK_STATUS,
     formatOccurrenceRate,
@@ -250,6 +258,12 @@
   const statuses = [CHECK_STATUS.PASSED, CHECK_STATUS.WARNING, CHECK_STATUS.FAILED];
   const resultSummary = computed(() => getResultSummary(report.value));
   const isGenerating = computed(() => report.value?.status === 'GENERATING');
+  const sharing = computed(() => sharingStatus(report.value));
+  const sharingNumberClass = computed(
+    () =>
+      ({ success: 'text-success', warning: 'text-warning' })[sharing.value.tone] || 'text-secondary'
+  );
+  const isLocalOnly = () => report.value?.sendToServers === false;
 
   const GENERATING_POLL_INTERVAL_MS = 2000;
   let pollTimer = null;
@@ -348,6 +362,7 @@
   };
 
   const isOverBudget = () => {
+    if (isLocalOnly()) return false;
     return calculateEpsilonUsed() > report.value.epsilonBudget;
   };
 
@@ -589,6 +604,12 @@
     font-weight: 500;
     padding: var(--spacing-sm) var(--spacing-md);
     font-size: 0.875rem;
+  }
+
+  .sharing-stat :deep(.stat-number) {
+    font-size: 1.125rem;
+    white-space: nowrap;
+    line-height: 2.1rem;
   }
 
   @media (max-width: 768px) {
