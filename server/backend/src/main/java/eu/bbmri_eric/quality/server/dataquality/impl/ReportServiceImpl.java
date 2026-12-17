@@ -13,6 +13,7 @@ import eu.bbmri_eric.quality.server.dataquality.dto.PrivacyMetadataDTO;
 import eu.bbmri_eric.quality.server.dataquality.dto.QualityCheckResultDTO;
 import eu.bbmri_eric.quality.server.dataquality.dto.ReportCreateRequest;
 import eu.bbmri_eric.quality.server.dataquality.dto.ReportDTO;
+import eu.bbmri_eric.quality.server.dataquality.dto.ReportFilterDTO;
 import eu.bbmri_eric.quality.server.dataquality.event.ReportSubmittedEvent;
 import eu.bbmri_eric.quality.server.user.AuthenticationContextService;
 import eu.bbmri_eric.quality.server.user.UserRole;
@@ -176,12 +177,12 @@ class ReportServiceImpl implements ReportService {
 
   @Override
   @Transactional(readOnly = true)
-  public PageResponse<ReportDTO> findByAgentId(String agentId, FilterDTO filter) {
+  public PageResponse<ReportDTO> findByAgentId(String agentId, ReportFilterDTO filter) {
     if (!agentRepository.existsById(agentId)) {
       throw new EntityNotFoundException(agentId);
     }
 
-    FilterDTO normalizedFilter = normalizeFilter(filter);
+    ReportFilterDTO normalizedFilter = normalizeFilter(filter);
     Sort.Direction direction =
         normalizedFilter.getOrder() == FilterDTO.SortOrder.DESC
             ? Sort.Direction.DESC
@@ -190,10 +191,18 @@ class ReportServiceImpl implements ReportService {
     Sort sort = Sort.by(direction, normalizedFilter.getSort());
     PageRequest pageRequest =
         PageRequest.of(normalizedFilter.getPage(), normalizedFilter.getSize(), sort);
-    Page<Report> page = reportRepository.findByAgentId(agentId, pageRequest);
+    Page<Report> page = queryAgentReports(agentId, normalizedFilter, pageRequest);
 
     List<ReportDTO> content = page.getContent().stream().map(this::convertToDTO).toList();
     return new PageResponse<>(content, page.getNumber(), page.getSize(), page.getTotalElements());
+  }
+
+  private Page<Report> queryAgentReports(
+      String agentId, ReportFilterDTO filter, PageRequest pageRequest) {
+    return filter.getBefore() == null
+        ? reportRepository.findByAgentId(agentId, pageRequest)
+        : reportRepository.findByAgentIdAndTimestampBefore(
+            agentId, filter.getBefore(), pageRequest);
   }
 
   @Override
@@ -230,7 +239,7 @@ class ReportServiceImpl implements ReportService {
     return modelMapper.map(report, ReportDTO.class);
   }
 
-  private FilterDTO normalizeFilter(FilterDTO filter) {
+  private <T extends FilterDTO> T normalizeFilter(T filter) {
     if (filter.getOrder() == null) {
       filter.setOrder(FilterDTO.SortOrder.ASC);
     }

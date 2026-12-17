@@ -21,10 +21,12 @@ import eu.bbmri_eric.quality.server.dataquality.domain.Report;
 import eu.bbmri_eric.quality.server.dataquality.dto.QualityCheckResultDTO;
 import eu.bbmri_eric.quality.server.dataquality.dto.ReportCreateRequest;
 import eu.bbmri_eric.quality.server.dataquality.dto.ReportDTO;
+import eu.bbmri_eric.quality.server.dataquality.dto.ReportFilterDTO;
 import eu.bbmri_eric.quality.server.dataquality.event.ReportSubmittedEvent;
 import eu.bbmri_eric.quality.server.user.AuthenticationContextService;
 import eu.bbmri_eric.quality.server.user.UserRole;
 import eu.bbmri_eric.quality.server.user.dto.UserDTO;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -241,7 +243,42 @@ class ReportServiceImplTest {
 
     assertThrows(
         EntityNotFoundException.class,
-        () -> reportService.findByAgentId("missing", new FilterDTO()));
+        () -> reportService.findByAgentId("missing", new ReportFilterDTO()));
+  }
+
+  @Test
+  @DisplayName("findByAgentIdPaged_withBefore_queriesReportsBeforeThatInstant")
+  void findByAgentIdPaged_withBefore_queriesReportsBeforeThatInstant() {
+    Instant cutoff = Instant.parse("2026-12-09T00:00:00Z");
+    ReportFilterDTO filter = new ReportFilterDTO();
+    filter.setBefore(cutoff);
+    when(agentRepository.existsById(AGENT_ID)).thenReturn(true);
+    @SuppressWarnings("unchecked")
+    Page<Report> page = mock(Page.class);
+    when(page.getContent()).thenReturn(List.of());
+    when(reportRepository.findByAgentIdAndTimestampBefore(eq(AGENT_ID), eq(cutoff), any()))
+        .thenReturn(page);
+
+    PageResponse<ReportDTO> result = reportService.findByAgentId(AGENT_ID, filter);
+
+    verify(reportRepository).findByAgentIdAndTimestampBefore(eq(AGENT_ID), eq(cutoff), any());
+    verify(reportRepository, never()).findByAgentId(any(), any(Pageable.class));
+    assertEquals(0, result.getContent().size());
+  }
+
+  @Test
+  @DisplayName("findByAgentIdPaged_withoutBefore_queriesAllAgentReports")
+  void findByAgentIdPaged_withoutBefore_queriesAllAgentReports() {
+    when(agentRepository.existsById(AGENT_ID)).thenReturn(true);
+    @SuppressWarnings("unchecked")
+    Page<Report> page = mock(Page.class);
+    when(page.getContent()).thenReturn(List.of());
+    when(reportRepository.findByAgentId(eq(AGENT_ID), any(Pageable.class))).thenReturn(page);
+
+    reportService.findByAgentId(AGENT_ID, new ReportFilterDTO());
+
+    verify(reportRepository).findByAgentId(eq(AGENT_ID), any(Pageable.class));
+    verify(reportRepository, never()).findByAgentIdAndTimestampBefore(any(), any(), any());
   }
 
   private static UserDTO agentUser(String agentId, Set<UserRole> roles) {
