@@ -77,7 +77,7 @@
               :disabled="healthStore.healthStatus?.status !== 'UP'"
               icon="bi bi-plus"
               text="Generate Report"
-              @click="showGenerateDialog = true"
+              @click="startGenerateReport"
             />
           </div>
         </div>
@@ -101,7 +101,7 @@
               :disabled="healthStore.healthStatus?.status !== 'UP'"
               icon="bi bi-plus"
               text="Generate First Report"
-              @click="showGenerateDialog = true"
+              @click="startGenerateReport"
             />
           </template>
         </div>
@@ -131,7 +131,7 @@
     <GenerateReportDialog
       :show="showGenerateDialog"
       @close="showGenerateDialog = false"
-      @confirm="handleReportConfirmed"
+      @confirm="confirmGenerateReport"
     />
   </div>
 </template>
@@ -144,6 +144,7 @@
   import QualityCheckCard from '@/components/QualityCheckCard.vue';
   import ActionButton from '@/components/ActionButton.vue';
   import GenerateReportDialog from '@/components/reports/GenerateReportDialog.vue';
+  import { useGenerateReport } from '@/composables/useGenerateReport.js';
   import { useUserStore } from '@/stores/userStore.js';
   import { useHealthStore } from '@/stores/healthStore.js';
   import { useReportStore } from '@/stores/reportStore.js';
@@ -155,7 +156,6 @@
   import { notificationService } from '@/services/notificationService.js';
 
   const showPasswordModal = ref(false);
-  const showGenerateDialog = ref(false);
   const isLoading = ref(true);
   const categories = ref([]);
   const qualityChecks = ref([]);
@@ -164,6 +164,7 @@
   const userStore = useUserStore();
   const healthStore = useHealthStore();
   const reportStore = useReportStore();
+  const { showGenerateDialog, startGenerateReport, confirmGenerateReport } = useGenerateReport();
 
   watch(showPasswordModal, (newValue) => {
     if (!newValue) {
@@ -294,11 +295,6 @@
       hour: '2-digit',
       minute: '2-digit',
     });
-  };
-
-  const handleReportConfirmed = async (sendToServers) => {
-    showGenerateDialog.value = false;
-    await reportStore.generateReport(sendToServers);
   };
 </script>
 

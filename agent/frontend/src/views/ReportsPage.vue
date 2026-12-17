@@ -14,7 +14,7 @@
           :loading="reportStore.isGenerating"
           icon="bi bi-plus"
           text="Generate Report"
-          @click="showGenerateDialog = true"
+          @click="startGenerateReport"
         />
       </div>
 
@@ -42,25 +42,26 @@
     <GenerateReportDialog
       :show="showGenerateDialog"
       @close="showGenerateDialog = false"
-      @confirm="generateReport"
+      @confirm="confirmGenerateReport"
     />
   </div>
 </template>
 
 <script setup>
-  import { computed, onMounted, ref, watch } from 'vue';
+  import { computed, onMounted, watch } from 'vue';
   import { useRoute, useRouter } from 'vue-router';
   import PageHeader from '@/components/PageHeader.vue';
   import ReportsTable from '@/components/ReportsTable.vue';
   import StatCard from '@/components/StatCard.vue';
   import ActionButton from '@/components/ActionButton.vue';
   import GenerateReportDialog from '@/components/reports/GenerateReportDialog.vue';
+  import { useGenerateReport } from '@/composables/useGenerateReport.js';
   import { useReportStore } from '@/stores/reportStore.js';
 
   const route = useRoute();
   const router = useRouter();
   const reportStore = useReportStore();
-  const showGenerateDialog = ref(false);
+  const { showGenerateDialog, startGenerateReport, confirmGenerateReport } = useGenerateReport();
 
   const sortedReports = computed(() => {
     return [...reportStore.reports].sort(
@@ -83,11 +84,6 @@
       day: 'numeric',
       year: 'numeric',
     });
-  };
-
-  const generateReport = async (sendToServers) => {
-    showGenerateDialog.value = false;
-    await reportStore.generateReport(sendToServers);
   };
 
   const getPageFromUrl = () => {

@@ -11,31 +11,31 @@ const DATE_FORMAT = {
 };
 
 /**
- * Describe the sharing state of a report as a badge or muted text.
+ * Describe the sharing state of a report.
  * @param {object} report - Report with status, sendToServers and sharedAt fields
- * @returns {{label: string, variant: string, title: string}} variant holds the classes to render the label with
+ * @returns {{label: string, tone: string, title: string}} tone selects the cell color used by the Status column
  */
 export function sharingStatus(report) {
   if (report?.sharedAt) {
     return {
-      label: 'Shared',
-      variant: 'badge text-bg-success',
+      label: 'SHARED',
+      tone: 'success',
       title: new Date(report.sharedAt).toLocaleDateString('en-US', DATE_FORMAT),
     };
   }
   if (report?.sendToServers === false) {
     return {
-      label: 'Local only',
-      variant: 'badge text-bg-secondary',
+      label: 'LOCAL ONLY',
+      tone: '',
       title: 'Generated for this agent only; spends no privacy budget',
     };
   }
   if (report?.sendToServers === true && report?.status === 'GENERATED') {
     return {
-      label: 'Not delivered',
-      variant: 'text-muted',
+      label: 'NOT DELIVERED',
+      tone: 'warning',
       title: 'Marked for the central servers but not delivered yet',
     };
   }
-  return { label: '—', variant: 'text-muted', title: '' };
+  return { label: '—', tone: '', title: '' };
 }

@@ -67,11 +67,11 @@ central server cannot trigger a refresh. See
 ## Local-only reports {#local-only-reports}
 
 If you want to look at a report before anything leaves the site, turn off **Send this report to central servers**
-in the **Generate Report** dialog, or turn off automatic reporting on the **Settings** page (see
+in the **Generate Report** dialog, or turn off automatic reporting on the **Differential Privacy** page (see
 [Connecting to a Central Server](./configuration.md#connecting-to-a-central-server)). Local-only reports are still
 noised, but they spend no privacy budget: fresh draws are not recorded in the noise ledger and pending refreshes
 wait for the next shared report. The budget figures therefore count shared reports only. The reports list marks
-each report as **Shared**, **Local only** or **Not delivered**.
+each report as **SHARED**, **LOCAL ONLY** or **NOT DELIVERED**.
 
 ## Refresh published values after fixing data
 
@@ -80,7 +80,8 @@ still show the old noisy draws. When you click **Generate Report**, a dialog sho
 the last 365 days, the additional budget this report will spend and the list of values. All values are ticked,
 i.e. refreshed; untick values you did not change to resend their last published value and save budget. New checks
 and values past the scheduled refresh period are always refreshed. The dialog also has a **Send this report to
-central servers** switch (on by default, off and disabled when no server is active). With it on, the dialog shows
+central servers** switch (on by default; with no active central server the dialog is skipped and the report is
+generated locally). With it on, the dialog shows
 which central servers receive the report; with it off the value list is hidden and the report costs ε 0 — pending
 refreshes apply to the next shared report (see [Local-only reports](#local-only-reports)).
 

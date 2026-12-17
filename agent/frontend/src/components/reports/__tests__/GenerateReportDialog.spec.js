@@ -267,20 +267,6 @@ describe('GenerateReportDialog', () => {
     expect(text).not.toContain('stays on this agent');
   });
 
-  it('forces the send toggle off and disabled when no central server is active', async () => {
-    serverService.getAll.mockResolvedValue([{ name: 'Old Hub', status: 'PENDING' }]);
-    mountDialog();
-    await flushPromises();
-
-    expect(sendToggle().checked).toBe(false);
-    expect(sendToggle().disabled).toBe(true);
-    const text = document.body.textContent;
-    expect(text).toContain('No central server is connected');
-    expect(text).toContain('stays on this agent');
-    expect(text).toContain('spends no privacy budget');
-    expect(text).not.toContain('Old Hub');
-  });
-
   it('defaults the send toggle to the automaticReporting setting', async () => {
     settingsService.get.mockResolvedValue({ automaticReporting: false });
     mountDialog();

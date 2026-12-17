@@ -76,15 +76,16 @@
               :label="isLocalOnly() ? 'Privacy Budget Used (not shared)' : 'Privacy Budget Used'"
               :number-class="isOverBudget() ? 'text-danger' : 'text-success'"
             />
+            <StatCard
+              :number="sharing.label"
+              label="Central Servers"
+              :number-class="sharingNumberClass"
+              :help-text="sharing.title"
+            />
           </div>
 
           <div class="mb-4">
-            <div class="status-line">
-              <span class="filter-label">Status:</span>
-              <span :class="sharing.variant" :title="sharing.title || null">
-                {{ sharing.label }}
-              </span>
-            </div>
+            <div class="filter-label">Status:</div>
             <FilterComponent v-model="selectedStatus" :elements="statuses" />
           </div>
 
@@ -257,6 +258,10 @@
   const resultSummary = computed(() => getResultSummary(report.value));
   const isGenerating = computed(() => report.value?.status === 'GENERATING');
   const sharing = computed(() => sharingStatus(report.value));
+  const sharingNumberClass = computed(
+    () =>
+      ({ success: 'text-success', warning: 'text-warning' })[sharing.value.tone] || 'text-secondary'
+  );
   const isLocalOnly = () => report.value?.sendToServers === false;
 
   const GENERATING_POLL_INTERVAL_MS = 2000;
@@ -478,16 +483,6 @@
     margin-bottom: 0.5rem;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-  }
-
-  .status-line {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-sm);
-  }
-
-  .status-line .filter-label {
-    margin-bottom: 0;
   }
 
   .result-card {

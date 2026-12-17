@@ -25,31 +25,21 @@
     </div>
 
     <div v-else-if="plan">
-      <div class="form-check form-switch send-switch">
-        <input
-          id="send-to-servers"
-          v-model="sendToggle"
-          class="form-check-input"
-          type="checkbox"
-          :disabled="sendForcedOff"
-        />
-        <label class="form-check-label" for="send-to-servers">
-          Send this report to central servers
-        </label>
-      </div>
+      <FormSwitch
+        id="send-to-servers"
+        v-model="sendRequested"
+        label="Send this report to central servers"
+        icon="bi-cloud-upload"
+      />
 
       <div v-if="servers" class="alert alert-info small py-2" role="alert">
         <template v-if="sendOn">
           This report will be sent to {{ activeServerNames.join(', ') }}. Only the noisy values
           below leave this agent.
         </template>
-        <template v-else-if="hasActiveServer">
+        <template v-else>
           This report stays on this agent and is not sent to any central server. It spends no
           privacy budget; pending refreshes apply to the next shared report.
-        </template>
-        <template v-else>
-          No central server is connected, so this report stays on this agent. It spends no privacy
-          budget; pending refreshes apply to the next shared report.
         </template>
       </div>
 
@@ -129,6 +119,7 @@
 <script setup>
   import { computed, ref, watch } from 'vue';
   import BaseModal from '@/components/BaseModal.vue';
+  import { FormSwitch } from '@/components/forms';
   import { noiseRefreshService } from '@/services/noiseRefreshService.js';
   import { notificationService } from '@/services/notificationService.js';
   import { serverService } from '@/services/serverService.js';
@@ -163,19 +154,7 @@
       .map((server) => server.name)
   );
 
-  const hasActiveServer = computed(() => activeServerNames.value.length > 0);
-
-  const sendForcedOff = computed(() => servers.value !== null && !hasActiveServer.value);
-
-  const sendOn = computed(() => !sendForcedOff.value && sendRequested.value);
-
-  const sendToggle = computed({
-    get: () => sendOn.value,
-    set: (checked) => {
-      sendRequested.value = checked;
-    },
-  });
-
+  const sendOn = computed(() => sendRequested.value);
   const additionalBudget = computed(() =>
     sendOn.value
       ? values.value.reduce(
@@ -285,10 +264,6 @@
 </script>
 
 <style scoped>
-  .send-switch {
-    margin-bottom: var(--spacing-sm);
-  }
-
   .dialog-status {
     display: flex;
     align-items: center;

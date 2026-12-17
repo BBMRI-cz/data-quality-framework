@@ -45,23 +45,6 @@
                 :required="isOmicsBox"
               />
 
-              <div class="form-check form-switch automatic-reporting-switch">
-                <input
-                  id="automatic-reporting"
-                  v-model="automaticReporting"
-                  class="form-check-input"
-                  type="checkbox"
-                />
-                <label class="form-check-label" for="automatic-reporting">
-                  Send reports to central servers automatically
-                </label>
-                <div class="form-text">
-                  When off, the agent generates no nightly report and sends nothing; reports are
-                  created only when you click Generate report, where you choose whether to send
-                  them.
-                </div>
-              </div>
-
               <FormActions
                 :loading="isSaving"
                 :show-cancel-button="false"
@@ -94,7 +77,6 @@
 
   const isSaving = ref(false);
   const databaseType = ref('FHIR');
-  const automaticReporting = ref(true);
 
   const databaseTypeOptions = [
     { label: 'FHIR', value: 'FHIR' },
@@ -147,7 +129,6 @@
     try {
       const payload = {
         ...settingsStore.settings,
-        automaticReporting: automaticReporting.value,
         databaseType: databaseType.value,
         fhirUrl: fhirSettings.url,
         fhirUsername: fhirSettings.username,
@@ -178,7 +159,6 @@
       const data = await settingsStore.fetchSettings();
       if (data) {
         databaseType.value = data.databaseType || 'FHIR';
-        automaticReporting.value = data.automaticReporting !== false;
         fhirSettings.url = data.fhirUrl || '';
         fhirSettings.username = data.fhirUsername || '';
         fhirSettings.password = data.fhirPassword ? decodeBase64(data.fhirPassword) : '';
@@ -262,10 +242,6 @@
 
   .settings-form {
     max-width: 600px;
-  }
-
-  .automatic-reporting-switch {
-    margin-top: var(--spacing-lg);
   }
 
   /* Override FormActions background for settings context */

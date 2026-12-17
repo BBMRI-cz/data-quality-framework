@@ -98,7 +98,7 @@ agent. If registration fails for a temporary reason, the agent retries by itself
 wrong, see [Connecting an Agent to a Central Server](./troubleshooting/registration.md).
 
 By default the agent sends every finished report to its approved servers and generates one report
-nightly. With automatic reporting off (the **Settings** page or `APP_SETTING_AUTOMATIC_REPORTING=false`),
+nightly. With automatic reporting off (the **Differential Privacy** page or `APP_SETTING_AUTOMATIC_REPORTING=false`),
 it sends nothing on its own: reports are created only when you click **Generate Report**, and one is
 sent only if you keep **Send this report to central servers** switched on in the dialog.
 
