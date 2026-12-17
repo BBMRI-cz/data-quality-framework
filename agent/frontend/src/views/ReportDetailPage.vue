@@ -77,6 +77,7 @@
               :number-class="isOverBudget() ? 'text-danger' : 'text-success'"
             />
             <StatCard
+              class="sharing-stat"
               :number="sharing.label"
               label="Central Servers"
               :number-class="sharingNumberClass"
@@ -603,6 +604,12 @@
     font-weight: 500;
     padding: var(--spacing-sm) var(--spacing-md);
     font-size: 0.875rem;
+  }
+
+  .sharing-stat :deep(.stat-number) {
+    font-size: 1.125rem;
+    white-space: nowrap;
+    line-height: 2.1rem;
   }
 
   @media (max-width: 768px) {
